@@ -89,8 +89,10 @@ export type FileCategory = "image" | "document" | "audio" | "video";
 export interface FileTypeRule {
   category: FileCategory;
   mime: string;
+  alternateMimes?: readonly string[];
   mimePrefixes?: readonly string[];
   extensions: readonly string[];
+  basenames?: readonly string[];
   defaultExtension: string;
   folder: "images" | "documents" | "audios" | "videos" | "files";
   disposition: "inline" | "attachment";
@@ -188,8 +190,18 @@ export const FILE_TYPE_REGISTRY: readonly FileTypeRule[] = [
   },
   {
     category: "document",
+    mime: "text/markdown",
+    alternateMimes: ["text/x-markdown", "text/plain"],
+    extensions: [".md", ".markdown"],
+    basenames: ["readme", "license", "changelog"],
+    defaultExtension: ".md",
+    folder: "documents",
+    disposition: "inline",
+  },
+  {
+    category: "document",
     mime: "text/plain",
-    extensions: [".txt", ".md"],
+    extensions: [".txt", ".log"],
     defaultExtension: ".txt",
     folder: "documents",
     disposition: "inline",
