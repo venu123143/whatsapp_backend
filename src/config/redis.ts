@@ -28,6 +28,12 @@ const buildRedisClient = (url?: string, options: RedisClientOptions = {}) =>
 export type RedisClient = ReturnType<typeof buildRedisClient>;
 
 const registry = new Map<string, RedisClient>();
+let shuttingDown = false;
+
+export const isRedisShuttingDown = (): boolean => shuttingDown;
+export const markRedisShuttingDown = (): void => {
+  shuttingDown = true;
+};
 
 export const createRedisClient = (name: string, url?: string, options: RedisClientOptions = {}): RedisClient => {
   const existing = registry.get(name);
@@ -84,20 +90,22 @@ export const logMemoryUsage = async (name: string, client: RedisClient): Promise
 export const isRedisHealthy = (name: string): boolean => Boolean(registry.get(name)?.isReady);
 
 export const closeRedisClients = async (): Promise<void> => {
+  shuttingDown = true;
   await Promise.all(
     Array.from(registry.entries()).map(async ([name, client]) => {
       try {
-        if (client.isReady) {
+        if (client.isOpen) {
           await withTimeout(client.quit(), QUIT_TIMEOUT_MS);
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         logger.warn(`redis:${name}`, `failed to close cleanly: ${message}`);
-      } finally {
-        try {
-          client.destroy();
-        } catch {
-          // already closed
+        if (client.isOpen) {
+          try {
+            client.destroy();
+          } catch {
+            // already closed
+          }
         }
       }
     })

@@ -1,11 +1,7 @@
 import { Types, type PipelineStage } from "mongoose";
 import { LIMITS } from "../constants/index.js";
 import ConnectionModel from "../models/Connection.js";
-import type {
-  AggregatedConnection,
-  ConnectionType,
-  IConnectionDocument,
-} from "../types/index.js";
+import type { AggregatedConnection, ConnectionType, IConnectionDocument } from "../types/index.js";
 
 export interface CreateConnectionInput {
   room_id: string;
@@ -45,10 +41,7 @@ export const connectionRepository = {
     ConnectionModel.findOne({ room_id: roomId }).exec(),
 
   findOneToOneBetween: (firstUserId: string | Types.ObjectId, secondUserId: string | Types.ObjectId): Promise<IConnectionDocument | null> =>
-    ConnectionModel.findOne({
-      conn_type: "onetoone",
-      users: { $all: [firstUserId, secondUserId] },
-    }).exec(),
+    ConnectionModel.findOne({ conn_type: "onetoone", users: { $all: [firstUserId, secondUserId] } }).exec(),
 
   findRoomIdsForUser: async (userId: Types.ObjectId): Promise<string[]> => {
     const docs = await ConnectionModel.find({ users: userId })
@@ -62,8 +55,15 @@ export const connectionRepository = {
     ConnectionModel.create(input),
 
   updateLastMessage: (roomId: string, messageId: Types.ObjectId): Promise<IConnectionDocument | null> =>
-    ConnectionModel.findOneAndUpdate({ room_id: roomId }, { $set: { lastMessage: messageId } }, { new: true }).exec(),
+    ConnectionModel.findOneAndUpdate({ room_id: roomId }, { $set: { lastMessage: messageId } }, { returnDocument: "after" }).exec(),
 
+  /**
+   * Single-pipeline summary query for sidebar chat list:
+   * 1. Filters by user using `{ users: 1, updatedAt: -1 }` index.
+   * 2. Fetches ONLY `{ _id, message, date }` of `lastMessage` via O(1) `_id` lookup.
+   * 3. Sorts, applies cursor, and slices to `limit + 1` BEFORE `users` and `unreadCount` lookups.
+   * 4. Uses indexed `room_id` (ObjectId) match for `unreadCount` and legacy fallback `lastMessage`.
+   */
   aggregateUserConnectionsSummary: (currentUserId: Types.ObjectId, options: { cursor?: ParsedChatCursor | null; limit?: number } = {}): Promise<AggregatedConnection[]> => {
     const currentUserIdString = currentUserId.toString();
     const limit = Math.min(options.limit && options.limit > 0 ? options.limit : 20, LIMITS.MAX_CONNECTIONS_RETURNED);
@@ -71,99 +71,48 @@ export const connectionRepository = {
     const pipeline: PipelineStage[] = [
       { $match: { users: currentUserId } },
       {
+        $project: {
+          room_id: 1,
+          conn_type: 1,
+          conn_name: 1,
+          profile: 1,
+          about: 1,
+          users: 1,
+          admins: 1,
+          lastMessage: 1,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      },
+      {
         $lookup: {
-          from: "users",
-          localField: "users",
+          from: "messages",
+          localField: "lastMessage",
           foreignField: "_id",
-          as: "usersData",
-        },
-      },
-      {
-        $lookup: {
-          from: "messages",
-          let: { roomIdStr: "$room_id" },
-          pipeline: [
-            {
-              $match: {
-                $expr: { $eq: [{ $toString: "$room_id" }, "$$roomIdStr"] },
-                deletedFor: { $ne: currentUserIdString },
-              },
-            },
-            { $sort: { _id: -1 } },
-            { $limit: 1 },
-            {
-              $addFields: {
-                isMyMsg: { $eq: ["$sender.id", currentUserIdString] },
-                send: true,
-              },
-            },
-          ],
-          as: "lastMessageArr",
-        },
-      },
-      {
-        $lookup: {
-          from: "messages",
-          let: { roomIdStr: "$room_id" },
-          pipeline: [
-            {
-              $match: {
-                $expr: { $eq: [{ $toString: "$room_id" }, "$$roomIdStr"] },
-                deletedFor: { $ne: currentUserIdString },
-                seen: false,
-                "sender.id": { $ne: currentUserIdString },
-              },
-            },
-            { $count: "count" },
-          ],
-          as: "unreadArr",
+          pipeline: [{ $project: { _id: 1, message: 1, date: 1, deletedFor: 1 } }],
+          as: "lastMsgDocArr",
         },
       },
       {
         $addFields: {
-          lastMessage: {
-            $cond: {
-              if: { $gt: [{ $size: "$lastMessageArr" }, 0] },
-              then: { $arrayElemAt: ["$lastMessageArr", 0] },
-              else: null,
-            },
-          },
-          unreadCount: {
-            $ifNull: [{ $arrayElemAt: ["$unreadArr.count", 0] }, 0],
-          },
-          otherUser: {
-            $cond: {
-              if: { $eq: ["$conn_type", "onetoone"] },
-              then: {
-                $arrayElemAt: [
-                  {
-                    $filter: {
-                      input: "$usersData",
-                      cond: { $ne: ["$$this._id", currentUserId] },
-                    },
-                  },
-                  0,
-                ],
-              },
-              else: null,
-            },
-          },
+          hasLastMsgDoc: { $gt: [{ $size: "$lastMsgDocArr" }, 0] },
+          lastMsgRaw: { $arrayElemAt: ["$lastMsgDocArr", 0] },
         },
       },
       {
         $addFields: {
           sortField: {
             $cond: {
-              if: { $ne: ["$lastMessage", null] },
+              if: "$hasLastMsgDoc",
               then: {
                 $convert: {
-                  input: "$lastMessage.date",
+                  input: "$lastMsgRaw.date",
                   to: "date",
-                  onError: "$createdAt",
-                  onNull: "$createdAt",
+                  onError: { $ifNull: ["$updatedAt", "$createdAt"] },
+                  onNull: { $ifNull: ["$updatedAt", "$createdAt"] },
                 },
               },
-              else: "$createdAt",
+              else: { $ifNull: ["$updatedAt", "$createdAt"] },
             },
           },
         },
@@ -186,13 +135,122 @@ export const connectionRepository = {
       { $sort: { sortField: -1, room_id: -1 } },
       { $limit: limit + 1 },
       {
+        $addFields: {
+          roomObjectId: {
+            $convert: { input: "$room_id", to: "objectId", onError: null, onNull: null },
+          },
+          lastMessageVisible: {
+            $cond: {
+              if: {
+                $and: [
+                  "$hasLastMsgDoc",
+                  { $not: { $in: [currentUserIdString, { $ifNull: ["$lastMsgRaw.deletedFor", []] }] } },
+                ],
+              },
+              then: {
+                _id: "$lastMsgRaw._id",
+                message: "$lastMsgRaw.message",
+                date: "$lastMsgRaw.date",
+              },
+              else: null,
+            },
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: "messages",
+          let: { roomOid: "$roomObjectId", hasLast: { $ne: ["$lastMessageVisible", null] } },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$$hasLast", false] },
+                    { $ne: ["$$roomOid", null] },
+                    { $eq: ["$room_id", "$$roomOid"] },
+                  ],
+                },
+                deletedFor: { $ne: currentUserIdString },
+              },
+            },
+            { $sort: { _id: -1 } },
+            { $limit: 1 },
+            { $project: { _id: 1, message: 1, date: 1 } },
+          ],
+          as: "fallbackLastMsgArr",
+        },
+      },
+      {
+        $lookup: {
+          from: "messages",
+          let: { roomOid: "$roomObjectId" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $ne: ["$$roomOid", null] },
+                    { $eq: ["$room_id", "$$roomOid"] },
+                  ],
+                },
+                seen: false,
+                "sender.id": { $ne: currentUserIdString },
+                deletedFor: { $ne: currentUserIdString },
+              },
+            },
+            { $count: "count" },
+          ],
+          as: "unreadArr",
+        },
+      },
+      {
+        $lookup: {
+          from: "users",
+          localField: "users",
+          foreignField: "_id",
+          pipeline: [
+            {
+              $project: {
+                _id: 1,
+                name: 1,
+                mobile: 1,
+                profile: 1,
+                about: 1,
+                online_status: 1,
+                lastSeen: 1,
+              },
+            },
+          ],
+          as: "usersData",
+        },
+      },
+      {
+        $addFields: {
+          otherUser: {
+            $cond: {
+              if: { $eq: ["$conn_type", "onetoone"] },
+              then: {
+                $arrayElemAt: [
+                  { $filter: { input: "$usersData", cond: { $ne: ["$$this._id", currentUserId] } } },
+                  0,
+                ],
+              },
+              else: null,
+            },
+          },
+        },
+      },
+      {
         $project: {
+          _id: 1,
           room_id: 1,
           conn_type: 1,
-          lastMessage: 1,
           createdAt: 1,
           sortField: 1,
           messages: { $literal: [] },
+          lastMessage: { $ifNull: ["$lastMessageVisible", { $ifNull: [{ $arrayElemAt: ["$fallbackLastMsgArr", 0] }, null] }] },
+          unreadCount: { $ifNull: [{ $arrayElemAt: ["$unreadArr.count", 0] }, 0] },
           display_name: {
             $cond: {
               if: { $eq: ["$conn_type", "onetoone"] },
@@ -214,6 +272,9 @@ export const connectionRepository = {
               else: { $ifNull: ["$about", null] },
             },
           },
+          admins: 1,
+          online_status: { $ifNull: ["$otherUser.online_status", false] },
+          lastSeen: { $ifNull: ["$otherUser.lastSeen", null] },
           users: {
             $map: {
               input: "$usersData",
@@ -229,10 +290,6 @@ export const connectionRepository = {
               },
             },
           },
-          admins: 1,
-          online_status: { $ifNull: ["$otherUser.online_status", false] },
-          lastSeen: { $ifNull: ["$otherUser.lastSeen", null] },
-          unreadCount: 1,
         },
       }
     );
@@ -241,7 +298,5 @@ export const connectionRepository = {
   },
 
   aggregateUserConnections: (currentUserId: Types.ObjectId, _messageLimit: number = LIMITS.DEFAULT_MESSAGES_PER_ROOM): Promise<AggregatedConnection[]> =>
-    connectionRepository.aggregateUserConnectionsSummary(currentUserId, {
-      limit: LIMITS.MAX_CONNECTIONS_RETURNED,
-    }),
+    connectionRepository.aggregateUserConnectionsSummary(currentUserId, { limit: LIMITS.MAX_CONNECTIONS_RETURNED }),
 };

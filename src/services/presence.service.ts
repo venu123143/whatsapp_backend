@@ -1,4 +1,5 @@
 import { env } from "../config/env.js";
+import { isRedisShuttingDown } from "../config/redis.js";
 import { REDIS_KEYS } from "../constants/index.js";
 import { userRepository } from "../repositories/user.repository.js";
 import type { UserPresenceState } from "../types/index.js";
@@ -49,7 +50,7 @@ export const presenceService = {
 
     let remaining = localSet?.size ?? 0;
 
-    if (isRedisReady()) {
+    if (!isRedisShuttingDown() && isRedisReady()) {
       try {
         const key = REDIS_KEYS.userSockets(userId);
         await redisClient.sRem(key, socketId);
@@ -60,7 +61,9 @@ export const presenceService = {
           await redisClient.hSet(REDIS_KEYS.legacyUserConnected(userId), "connected", "false");
         }
       } catch (error) {
-        logger.warn("presence", `Redis removeConnection fallback: ${(error as Error).message}`);
+        if (!isRedisShuttingDown()) {
+          logger.warn("presence", `Redis removeConnection fallback: ${(error as Error).message}`);
+        }
       }
     }
 
@@ -90,6 +93,39 @@ export const presenceService = {
       }
     }
     return (memorySockets.get(userId)?.size ?? 0) > 0;
+  },
+
+  /**
+   * Batched presence lookup using a single Redis pipeline (0 DB calls, 1 round-trip).
+   */
+  getUsersOnlineMap: async (userIds: string[]): Promise<Map<string, boolean>> => {
+    const result = new Map<string, boolean>();
+    const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return result;
+
+    if (!isRedisShuttingDown() && isRedisReady()) {
+      try {
+        const multi = redisClient.multi();
+        for (const id of uniqueIds) {
+          multi.sCard(REDIS_KEYS.userSockets(id));
+          multi.hGet(REDIS_KEYS.legacyUserConnected(id), "connected");
+        }
+        const replies = await multi.exec();
+        for (let i = 0; i < uniqueIds.length; i++) {
+          const count = Number(replies[i * 2] ?? 0);
+          const legacy = replies[i * 2 + 1];
+          result.set(uniqueIds[i], count > 0 || String(legacy) === "true");
+        }
+        return result;
+      } catch {
+        // fall through to memory map
+      }
+    }
+
+    for (const id of uniqueIds) {
+      result.set(id, (memorySockets.get(id)?.size ?? 0) > 0);
+    }
+    return result;
   },
 
   getUserPresence: async (userId: string): Promise<UserPresenceState> => {

@@ -66,15 +66,20 @@ export class S3Service {
     });
   }
 
+  private getPublicBaseUrl(): string {
+    const publicBase = env.s3.publicUrl.trim().replace(/\/+$/, "");
+    if (publicBase) return publicBase;
+    const baseEndpoint = env.s3.endpoint.replace(/\/+$/, "");
+    return `${baseEndpoint}/${env.s3.bucketName}`;
+  }
+
   public buildCDNUrl(key: string): string {
     const cleanKey = key.startsWith("/") ? key.slice(1) : key;
-    const baseEndpoint = env.s3.endpoint.replace(/\/+$/, "");
-    return `${baseEndpoint}/${env.s3.bucketName}/${cleanKey}`;
+    return `${this.getPublicBaseUrl()}/${cleanKey}`;
   }
 
   public keyFromCDNUrl(url: string): string | null {
-    const baseEndpoint = env.s3.endpoint.replace(/\/+$/, "");
-    const prefix = `${baseEndpoint}/${env.s3.bucketName}/`;
+    const prefix = `${this.getPublicBaseUrl()}/`;
     return url.startsWith(prefix) && url.length > prefix.length ? url.slice(prefix.length) : null;
   }
 

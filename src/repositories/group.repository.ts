@@ -45,7 +45,7 @@ export const groupRepository = {
     if (patch.description !== undefined) update.description = patch.description;
     if (patch.profile !== undefined) update.profile = patch.profile;
 
-    return GroupModel.findByIdAndUpdate(groupId, { $set: update }, { new: true })
+    return GroupModel.findByIdAndUpdate(groupId, { $set: update }, { returnDocument: "after" })
       .populate(GROUP_POPULATE)
       .exec();
   },
@@ -54,22 +54,22 @@ export const groupRepository = {
     GroupModel.findByIdAndDelete(groupId).exec(),
 
   addMember: (groupId: string, userId: string): Promise<IGroupDocument | null> =>
-    GroupModel.findByIdAndUpdate(groupId, { $addToSet: { users: userId } }, { new: true })
+    GroupModel.findByIdAndUpdate(groupId, { $addToSet: { users: userId } }, { returnDocument: "after" })
       .populate(GROUP_POPULATE)
       .exec(),
 
   addAdmin: (groupId: string, adminId: string): Promise<IGroupDocument | null> =>
-    GroupModel.findByIdAndUpdate(groupId, { $addToSet: { admins: adminId, users: adminId } }, { new: true })
+    GroupModel.findByIdAndUpdate(groupId, { $addToSet: { admins: adminId, users: adminId } }, { returnDocument: "after" })
       .populate(GROUP_POPULATE)
       .exec(),
 
   removeAdmin: (groupId: string, userId: string): Promise<IGroupDocument | null> =>
-    GroupModel.findByIdAndUpdate(groupId, { $pull: { admins: userId } }, { new: true })
+    GroupModel.findByIdAndUpdate(groupId, { $pull: { admins: userId } }, { returnDocument: "after" })
       .populate(GROUP_POPULATE)
       .exec(),
 
   removeMember: (groupId: string, userId: string): Promise<IGroupDocument | null> =>
-    GroupModel.findByIdAndUpdate(groupId, { $pull: { users: userId, admins: userId } }, { new: true })
+    GroupModel.findByIdAndUpdate(groupId, { $pull: { users: userId, admins: userId } }, { returnDocument: "after" })
       .populate(GROUP_POPULATE)
       .exec(),
 };

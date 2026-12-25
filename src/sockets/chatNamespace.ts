@@ -1,3 +1,4 @@
+import { isRedisShuttingDown } from "../config/redis.js";
 import { chatService } from "../services/chat.service.js";
 import { presenceService } from "../services/presence.service.js";
 import type {
@@ -307,14 +308,23 @@ export const registerChatHandlers = (namespace: ChatNamespace, socket: ChatSocke
 
   on(socket, "disconnecting", async () => {
     const roomsToNotify = Array.from(socket.rooms).filter((room) => room !== socket.id && room !== userId && room !== user.socket_id);
+    if (isRedisShuttingDown()) {
+      logger.info("chat", `User ${user.name || user.mobile} disconnected (${socket.id})`);
+      return;
+    }
+
     const { becameOffline, lastSeen } = await presenceService.removeConnection(userId, socket.id);
 
-    if (becameOffline && roomsToNotify.length > 0) {
-      socket.to(roomsToNotify).emit("user_presence", {
-        userId,
-        online_status: false,
-        lastSeen,
-      });
+    if (becameOffline && roomsToNotify.length > 0 && !isRedisShuttingDown()) {
+      try {
+        socket.to(roomsToNotify).emit("user_presence", {
+          userId,
+          online_status: false,
+          lastSeen,
+        });
+      } catch {
+        // Adapter client closed during shutdown
+      }
     }
     logger.info("chat", `User ${user.name || user.mobile} disconnected (${socket.id})`);
   });

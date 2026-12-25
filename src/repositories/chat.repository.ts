@@ -68,7 +68,7 @@ export const chatRepository = {
           editedAt: new Date(),
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     ).exec(),
 
   softDeleteForEveryone: (id: string | Types.ObjectId): Promise<IChatMessageDocument | null> =>
@@ -82,11 +82,11 @@ export const chatRepository = {
           deletedAt: new Date(),
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     ).exec(),
 
   deleteForUser: (id: string | Types.ObjectId, userId: string): Promise<IChatMessageDocument | null> =>
-    ChatModel.findByIdAndUpdate(id, { $addToSet: { deletedFor: userId } }, { new: true }).exec(),
+    ChatModel.findByIdAndUpdate(id, { $addToSet: { deletedFor: userId } }, { returnDocument: "after" }).exec(),
 
   markMessagesDelivered: (roomId: Types.ObjectId, messageIds: Types.ObjectId[], deliveredAt: Date): Promise<unknown> =>
     ChatModel.updateMany({ _id: { $in: messageIds }, room_id: roomId, status: "sent" }, { $set: { status: "delivered", deliveredAt } }).exec(),

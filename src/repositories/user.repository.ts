@@ -23,9 +23,9 @@ export const userRepository = {
     if (patch.about !== undefined) update.about = patch.about;
     if (patch.profile !== undefined) update.profile = patch.profile;
 
-    return UserModel.findByIdAndUpdate(id, { $set: update }, { new: true }).exec();
+    return UserModel.findByIdAndUpdate(id, { $set: update }, { returnDocument: "after" }).exec();
   },
 
   updatePresence: (id: string | Types.ObjectId, isOnline: boolean, lastSeen: Date | null): Promise<IUserDocument | null> =>
-    UserModel.findByIdAndUpdate(id, { $set: { online_status: isOnline, lastSeen } }, { new: true }).exec(),
+    UserModel.findByIdAndUpdate(id, { $set: { online_status: isOnline, lastSeen } }, { returnDocument: "after" }).exec(),
 };

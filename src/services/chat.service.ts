@@ -43,20 +43,28 @@ const serializeMessage = (doc: IChatMessageDocument, currentUserId: string, clie
   };
 };
 
-const hydratePresenceForConnections = async (connections: AggregatedConnection[], selfId: string): Promise<AggregatedConnection[]> =>
-  Promise.all(
-    connections.map(async (conn) => {
-      if (conn.conn_type !== "onetoone") return conn;
-      const other = conn.users.find((u) => String(u._id) !== selfId);
-      if (!other) return conn;
-      const presence = await presenceService.getUserPresence(String(other._id));
-      return {
-        ...conn,
-        online_status: presence.isOnline,
-        lastSeen: presence.lastSeen ?? conn.lastSeen ?? null,
-      };
-    })
-  );
+const hydratePresenceForConnections = async (connections: AggregatedConnection[], selfId: string): Promise<AggregatedConnection[]> => {
+  const peerIds: string[] = [];
+  for (const conn of connections) {
+    if (conn.conn_type !== "onetoone") continue;
+    const other = conn.users.find((u) => String(u._id) !== selfId);
+    if (other) peerIds.push(String(other._id));
+  }
+  if (peerIds.length === 0) return connections;
+
+  const onlineMap = await presenceService.getUsersOnlineMap(peerIds);
+  return connections.map((conn) => {
+    if (conn.conn_type !== "onetoone") return conn;
+    const other = conn.users.find((u) => String(u._id) !== selfId);
+    if (!other) return conn;
+    const isOnline = onlineMap.get(String(other._id)) ?? false;
+    return {
+      ...conn,
+      online_status: isOnline,
+      lastSeen: isOnline ? null : conn.lastSeen ?? null,
+    };
+  });
+};
 
 export const chatService = {
   getUserConnectionsSummaryPage: async (currentUserId: Types.ObjectId, query: ChatsPageQuery = {}): Promise<ChatsPageResult> => {

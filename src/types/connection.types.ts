@@ -1,6 +1,12 @@
 import type { Document, Types } from "mongoose";
 import type { ConnectionType, SerializedChatMessage } from "./message.types.js";
 
+export interface LastMessagePreview {
+  _id: Types.ObjectId | string;
+  message: string;
+  date: string;
+}
+
 export interface IConnection {
   _id: Types.ObjectId;
   room_id: string;
@@ -37,7 +43,7 @@ export interface AggregatedConnection {
   room_id: string;
   conn_type: ConnectionType;
   messages: SerializedChatMessage[];
-  lastMessage: SerializedChatMessage | null;
+  lastMessage: LastMessagePreview | null;
   display_name: string;
   profile?: string;
   about: string | null;

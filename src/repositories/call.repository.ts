@@ -130,7 +130,7 @@ export const callRepository = {
       updateDoc.$addToSet = { joinedUsers: input.addJoinedUserId };
     }
 
-    return CallsModel.findByIdAndUpdate(id, updateDoc, { new: true })
+    return CallsModel.findByIdAndUpdate(id, updateDoc, { returnDocument: "after" })
       .populate(CALL_POPULATE)
       .exec();
   },

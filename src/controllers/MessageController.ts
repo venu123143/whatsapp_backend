@@ -68,7 +68,7 @@ export const updateMessage = async (req: Request, res: Response): Promise<void> 
   if (req.body?.message !== undefined) patch.message = String(req.body.message);
   if (req.body?.seen !== undefined) patch.seen = Boolean(req.body.seen);
 
-  const msg = await MessageModel.findByIdAndUpdate(id, { $set: patch }, { new: true }).exec();
+  const msg = await MessageModel.findByIdAndUpdate(id, { $set: patch }, { returnDocument: "after" }).exec();
   if (!msg) {
     throw new FancyError("Message not found", HTTP_STATUS.NOT_FOUND, "NOT_FOUND");
   }

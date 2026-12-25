@@ -16,6 +16,7 @@ import {
   connectRedisClient,
   createRedisClient,
   isRedisHealthy,
+  markRedisShuttingDown,
   onRedisReady,
   type RedisClient,
 } from "./config/redis.js";
@@ -243,6 +244,7 @@ class AppServer {
 
   public async shutdown(reason: string): Promise<void> {
     logger.info("server", `shutting down (${reason})`);
+    markRedisShuttingDown();
     const TIMED_OUT = Symbol("timed-out");
 
     const runStep = async (name: string, task: Promise<unknown>): Promise<void> => {
