@@ -2,6 +2,7 @@ import fs from "fs";
 import type { UploadedS3File } from "../types/index.js";
 import { uploadImage } from "../utils/Cloudinary.js";
 import { safeUnlink, safeUnlinkMany } from "../utils/fileCleanup.js";
+import { resolveFileType } from "../utils/fileTypes.js";
 import s3Service, { FolderNameEnum } from "./s3.service.js";
 
 export const mediaService = {
@@ -21,12 +22,19 @@ export const mediaService = {
     try {
       return await Promise.all(
         files.map(async (file) => {
+          const resolved = resolveFileType({ mimetype: file.mimetype, filename: file.originalname });
+          const folder = (resolved?.folder ?? FolderNameEnum.FILES) as FolderNameEnum;
+          const mimeType = resolved?.mime ?? file.mimetype;
           const stream = fs.createReadStream(file.path);
           try {
-            const url = await s3Service.uploadStream(file.filename, stream, file.originalname, file.mimetype, file.size, FolderNameEnum.FILES);
+            const url = await s3Service.uploadStream(file.filename, stream, file.originalname, mimeType, file.size, folder);
             return {
-              filename: `${FolderNameEnum.FILES}/${file.filename}`,
+              filename: `${folder}/${file.filename}`,
               url,
+              mimetype: mimeType,
+              size: file.size,
+              originalName: file.originalname,
+              category: resolved?.category,
             };
           } finally {
             stream.destroy();

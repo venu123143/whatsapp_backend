@@ -59,6 +59,7 @@ export const LIMITS = {
 
 export const MESSAGE_CONSTANTS = {
   DELETED_TEXT: "This message is deleted.",
+  LAST_MESSAGE_PREVIEW_MAX_LENGTH: 100,
 } as const;
 
 export const REDIS_NAMES = {
@@ -83,7 +84,152 @@ export const SOCKET_NAMESPACES = {
   CALLS: "/calls",
 } as const;
 
-export const ALLOWED_IMAGE_MIMES = new Set([
+export type FileCategory = "image" | "document" | "audio" | "video";
+
+export interface FileTypeRule {
+  category: FileCategory;
+  mime: string;
+  mimePrefixes?: readonly string[];
+  extensions: readonly string[];
+  defaultExtension: string;
+  folder: "images" | "documents" | "audios" | "videos" | "files";
+  disposition: "inline" | "attachment";
+}
+
+export const FILE_TYPE_REGISTRY: readonly FileTypeRule[] = [
+  {
+    category: "image",
+    mime: "image/svg+xml",
+    extensions: [".svg"],
+    defaultExtension: ".svg",
+    folder: "images",
+    disposition: "attachment",
+  },
+  {
+    category: "image",
+    mime: "image/jpeg",
+    mimePrefixes: ["image/"],
+    extensions: [".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".avif", ".bmp"],
+    defaultExtension: ".jpg",
+    folder: "images",
+    disposition: "inline",
+  },
+  {
+    category: "document",
+    mime: "application/pdf",
+    extensions: [".pdf"],
+    defaultExtension: ".pdf",
+    folder: "documents",
+    disposition: "inline",
+  },
+  {
+    category: "document",
+    mime: "application/msword",
+    extensions: [".doc"],
+    defaultExtension: ".doc",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "document",
+    mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    extensions: [".docx"],
+    defaultExtension: ".docx",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "document",
+    mime: "application/vnd.ms-excel",
+    extensions: [".xls"],
+    defaultExtension: ".xls",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "document",
+    mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    extensions: [".xlsx"],
+    defaultExtension: ".xlsx",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "document",
+    mime: "application/vnd.ms-powerpoint",
+    extensions: [".ppt"],
+    defaultExtension: ".ppt",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "document",
+    mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    extensions: [".pptx"],
+    defaultExtension: ".pptx",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "document",
+    mime: "application/vnd.oasis.opendocument.text",
+    extensions: [".odt"],
+    defaultExtension: ".odt",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "document",
+    mime: "application/rtf",
+    extensions: [".rtf"],
+    defaultExtension: ".rtf",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "document",
+    mime: "text/plain",
+    extensions: [".txt", ".md"],
+    defaultExtension: ".txt",
+    folder: "documents",
+    disposition: "inline",
+  },
+  {
+    category: "document",
+    mime: "text/csv",
+    extensions: [".csv"],
+    defaultExtension: ".csv",
+    folder: "documents",
+    disposition: "attachment",
+  },
+  {
+    category: "audio",
+    mime: "audio/mpeg",
+    mimePrefixes: ["audio/"],
+    extensions: [".mp3", ".wav", ".ogg", ".opus", ".m4a", ".aac", ".flac", ".weba"],
+    defaultExtension: ".mp3",
+    folder: "audios",
+    disposition: "inline",
+  },
+  {
+    category: "video",
+    mime: "video/mp4",
+    mimePrefixes: ["video/"],
+    extensions: [".mp4", ".webm", ".mov", ".m4v", ".mkv", ".avi"],
+    defaultExtension: ".mp4",
+    folder: "videos",
+    disposition: "inline",
+  },
+] as const;
+
+export const ALLOWED_CHAT_FILE_CATEGORIES: readonly FileCategory[] = [
+  "image",
+  "document",
+  "audio",
+  "video",
+];
+
+export const ALLOWED_IMAGE_MIMES = new Set<string>([
   "image/jpeg",
   "image/jpg",
   "image/png",

@@ -46,6 +46,10 @@ export interface UploadedAsset {
 export interface UploadedS3File {
   filename: string;
   url: string;
+  mimetype?: string;
+  size?: number;
+  originalName?: string;
+  category?: string;
 }
 
 export interface UserPresenceState {

@@ -3,8 +3,9 @@ import path from "path";
 import { fileURLToPath } from "url";
 import type { NextFunction, Request, Response } from "express";
 import multer, { type FileFilterCallback } from "multer";
-import { ALLOWED_IMAGE_MIMES, HTTP_STATUS, LIMITS } from "../constants/index.js";
+import { ALLOWED_CHAT_FILE_CATEGORIES, HTTP_STATUS, LIMITS, type FileCategory } from "../constants/index.js";
 import FancyError from "../utils/FancyError.js";
+import { getFileExtension, resolveFileType } from "../utils/fileTypes.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,6 +17,17 @@ const ensureUploadDir = (): void => {
   }
 };
 
+const createUploadFilter = (allowedCategories: readonly FileCategory[], errorMessage: string) =>
+  (_req: Request, file: Express.Multer.File, cb: FileFilterCallback): void => {
+    const resolved = resolveFileType({ mimetype: file.mimetype, filename: file.originalname });
+    if (resolved && allowedCategories.includes(resolved.category)) {
+      file.mimetype = resolved.mime;
+      cb(null, true);
+      return;
+    }
+    cb(new FancyError(errorMessage, HTTP_STATUS.BAD_REQUEST, "UPLOAD_ERROR"));
+  };
+
 const diskStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     try {
@@ -26,27 +38,21 @@ const diskStorage = multer.diskStorage({
     }
   },
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname) || ".jpg";
+    const rawExt = getFileExtension(file.originalname);
+    const resolved = resolveFileType({ mimetype: file.mimetype, filename: file.originalname });
+    const ext = rawExt || resolved?.defaultExtension || ".bin";
     const safeBase = path
-      .basename(file.originalname, ext)
+      .basename(file.originalname || "file", rawExt)
       .replace(/[^a-zA-Z0-9_-]/g, "_")
       .slice(0, 60);
     const uniqueSuffix = `${Date.now()}_${Math.round(Math.random() * 1e9)}`;
-    cb(null, `${safeBase}_${uniqueSuffix}${ext}`);
+    cb(null, `${safeBase || "file"}_${uniqueSuffix}${ext}`);
   },
 });
 
-const imageFileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCallback): void => {
-  if (ALLOWED_IMAGE_MIMES.has(file.mimetype) || file.mimetype.startsWith("image/")) {
-    cb(null, true);
-    return;
-  }
-  cb(new FancyError("Unsupported image format.", HTTP_STATUS.BAD_REQUEST, "UPLOAD_ERROR"));
-};
-
 export const uploadPhoto = multer({
   storage: diskStorage,
-  fileFilter: imageFileFilter,
+  fileFilter: createUploadFilter(["image"], "Unsupported image format."),
   limits: {
     fileSize: LIMITS.MAX_PROFILE_UPLOAD_BYTES,
     files: 1,
@@ -55,6 +61,7 @@ export const uploadPhoto = multer({
 
 export const chatUpload = multer({
   storage: diskStorage,
+  fileFilter: createUploadFilter(ALLOWED_CHAT_FILE_CATEGORIES, "Unsupported file type."),
   limits: {
     fileSize: LIMITS.MAX_CHAT_UPLOAD_BYTES,
     files: LIMITS.MAX_CHAT_UPLOAD_COUNT,

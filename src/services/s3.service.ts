@@ -21,6 +21,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import slugifyModule from "slugify";
 import { env } from "../config/env.js";
 import { S3_CONSTANTS } from "../constants/index.js";
+import { getContentDispositionForMime } from "../utils/fileTypes.js";
 import { logger } from "../utils/logger.js";
 
 const slugify = (typeof slugifyModule === "function" ? slugifyModule : (slugifyModule as unknown as { default: typeof slugifyModule }).default);
@@ -45,6 +46,7 @@ export interface ChunkMetadata {
 export enum FolderNameEnum {
   FILES = "files",
   VIDEOS = "videos",
+  AUDIOS = "audios",
   IMAGES = "images",
   DOCUMENTS = "documents",
   INVOICES = "invoices",
@@ -166,13 +168,14 @@ export class S3Service {
   public async uploadFile(file: IFile): Promise<string> {
     const sanitizedOriginalName = this.sanitizeMetadataValue(file.originalName);
     const key = `${FolderNameEnum.FILES}/${file.filename}`;
+    const contentDisposition = getContentDispositionForMime(file.mimetype, file.originalName);
 
     const params: PutObjectCommandInput = {
       Bucket: env.s3.bucketName,
       Key: key,
       Body: file.buffer,
       ContentType: file.mimetype,
-      ...(file.mimetype === S3_CONSTANTS.SVG_MIME_TYPE && { ContentDisposition: "attachment" }),
+      ...(contentDisposition && { ContentDisposition: contentDisposition }),
       Metadata: {
         originalName: sanitizedOriginalName,
         uploadedAt: new Date().toISOString(),
@@ -188,6 +191,7 @@ export class S3Service {
   public async uploadBuffer(key: string, buffer: Buffer, fileName: string, mimeType: string, folder: FolderNameEnum = FolderNameEnum.FILES): Promise<string> {
     const objectPath = `${folder}/${key}`;
     const sanitizedOriginalName = this.sanitizeMetadataValue(fileName);
+    const contentDisposition = getContentDispositionForMime(mimeType, fileName);
 
     await this.s3Client.send(
       new PutObjectCommand({
@@ -195,6 +199,7 @@ export class S3Service {
         Key: objectPath,
         Body: buffer,
         ContentType: mimeType,
+        ...(contentDisposition && { ContentDisposition: contentDisposition }),
         Metadata: {
           originalName: sanitizedOriginalName,
           uploadedAt: new Date().toISOString(),
@@ -209,6 +214,7 @@ export class S3Service {
   public async uploadStream(key: string, stream: Readable | ReadableStream, fileName: string, mimeType: string, size: number, folder: FolderNameEnum = FolderNameEnum.FILES): Promise<string> {
     const objectPath = `${folder}/${key}`;
     const sanitizedOriginalName = this.sanitizeMetadataValue(fileName);
+    const contentDisposition = getContentDispositionForMime(mimeType, fileName);
 
     await this.s3Client.send(
       new PutObjectCommand({
@@ -217,6 +223,7 @@ export class S3Service {
         Body: stream,
         ContentType: mimeType,
         ContentLength: size,
+        ...(contentDisposition && { ContentDisposition: contentDisposition }),
         Metadata: {
           originalName: sanitizedOriginalName,
           uploadedAt: new Date().toISOString(),

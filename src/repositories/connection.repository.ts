@@ -1,5 +1,5 @@
 import { Types, type PipelineStage } from "mongoose";
-import { LIMITS } from "../constants/index.js";
+import { LIMITS, MESSAGE_CONSTANTS } from "../constants/index.js";
 import ConnectionModel from "../models/Connection.js";
 import type { AggregatedConnection, ConnectionType, IConnectionDocument } from "../types/index.js";
 
@@ -35,6 +35,19 @@ export const formatChatCursor = (conn: Pick<AggregatedConnection, "room_id" | "s
   const safeMs = Number.isFinite(ms) ? ms : 0;
   return `${safeMs}_${conn.room_id}`;
 };
+
+const truncateMessageExpr = (fieldPath: string) => ({
+  $let: {
+    vars: { raw: { $ifNull: [fieldPath, ""] } },
+    in: {
+      $cond: {
+        if: { $gt: [{ $strLenCP: "$$raw" }, MESSAGE_CONSTANTS.LAST_MESSAGE_PREVIEW_MAX_LENGTH] },
+        then: { $concat: [{ $substrCP: ["$$raw", 0, MESSAGE_CONSTANTS.LAST_MESSAGE_PREVIEW_MAX_LENGTH] }, "..."] },
+        else: "$$raw",
+      },
+    },
+  },
+});
 
 export const connectionRepository = {
   findByRoomId: (roomId: string): Promise<IConnectionDocument | null> =>
@@ -149,7 +162,7 @@ export const connectionRepository = {
               },
               then: {
                 _id: "$lastMsgRaw._id",
-                message: "$lastMsgRaw.message",
+                message: truncateMessageExpr("$lastMsgRaw.message"),
                 date: "$lastMsgRaw.date",
               },
               else: null,
@@ -176,7 +189,7 @@ export const connectionRepository = {
             },
             { $sort: { _id: -1 } },
             { $limit: 1 },
-            { $project: { _id: 1, message: 1, date: 1 } },
+            { $project: { _id: 1, message: truncateMessageExpr("$message"), date: 1 } },
           ],
           as: "fallbackLastMsgArr",
         },
