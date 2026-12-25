@@ -6,20 +6,12 @@ import FancyError from "../utils/FancyError.js";
 import { logger } from "../utils/logger.js";
 
 const providerUnavailableError = (): FancyError =>
-  new FancyError(
-    "Verification service is temporarily unavailable, please try again",
-    HTTP_STATUS.SERVICE_UNAVAILABLE,
-    "OTP_PROVIDER_UNAVAILABLE"
-  );
+  new FancyError("Verification service is temporarily unavailable, please try again", HTTP_STATUS.SERVICE_UNAVAILABLE, "OTP_PROVIDER_UNAVAILABLE");
 
 export const otpService = {
   sendCode: async (mobile: string): Promise<boolean> => {
     try {
-      await axios.post(
-        `${env.otpProviderUrl}/mobile-signin`,
-        { mobileNumber: userHelper.formatMobileNumber(mobile) },
-        { timeout: env.otpTimeoutMs }
-      );
+      await axios.post(`${env.otpProviderUrl}/mobile-signin`, { mobileNumber: userHelper.formatMobileNumber(mobile) }, { timeout: env.otpTimeoutMs });
       return true;
     } catch (error) {
       const axiosErr = error as { message?: string; response?: unknown };

@@ -29,10 +29,7 @@ const makeAuthError = (message: string): Error & { data: { code: string } } => {
   return err;
 };
 
-export const authorizeUser = (
-  socket: AuthenticatedSocket,
-  next: (err?: Error) => void
-): void => {
+export const authorizeUser = (socket: AuthenticatedSocket, next: (err?: Error) => void): void => {
   if (!socket.user) {
     next(makeAuthError("Not Authorized"));
     return;
@@ -45,10 +42,7 @@ export const authorizeUser = (
   next();
 };
 
-export const joinUserToOwnRoom = (
-  socket: AuthenticatedSocket,
-  next: (err?: Error) => void
-): void => {
+export const joinUserToOwnRoom = (socket: AuthenticatedSocket, next: (err?: Error) => void): void => {
   if (!socket.user) {
     next(makeAuthError("Not Authorized"));
     return;
@@ -58,10 +52,7 @@ export const joinUserToOwnRoom = (
   next();
 };
 
-export const registerChatHandlers = (
-  namespace: ChatNamespace,
-  socket: ChatSocket
-): void => {
+export const registerChatHandlers = (namespace: ChatNamespace, socket: ChatSocket): void => {
   const user = socket.user;
   if (!user) {
     socket.disconnect(true);
@@ -133,12 +124,7 @@ export const registerChatHandlers = (
   on(
     socket,
     "create_connection",
-    async (
-      rawUserIds: unknown,
-      rawConnType: unknown,
-      rawInfo: unknown,
-      callback?: unknown
-    ) => {
+    async (rawUserIds: unknown, rawConnType: unknown, rawInfo: unknown, callback?: unknown) => {
       const userIds = Array.isArray(rawUserIds) ? rawUserIds.map(String) : [];
       const connType: ConnectionType = rawConnType === "group" ? "group" : "onetoone";
       const info = (rawInfo as CreateConnectionInfo | null) ?? null;
@@ -251,10 +237,7 @@ export const registerChatHandlers = (
 
   on(socket, "message_delivered", async (rawData: unknown, callback?: unknown) => {
     const data = rawData as MessageDeliveredPayload;
-    const { deliveredAt, validIds } = await chatService.markDelivered(
-      data.room_id,
-      data.messageIds ?? []
-    );
+    const { deliveredAt, validIds } = await chatService.markDelivered(data.room_id, data.messageIds ?? []);
 
     if (validIds.length > 0) {
       socket.to(data.room_id).emit("message_delivered_update", {
@@ -323,9 +306,7 @@ export const registerChatHandlers = (
   });
 
   on(socket, "disconnecting", async () => {
-    const roomsToNotify = Array.from(socket.rooms).filter(
-      (room) => room !== socket.id && room !== userId && room !== user.socket_id
-    );
+    const roomsToNotify = Array.from(socket.rooms).filter((room) => room !== socket.id && room !== userId && room !== user.socket_id);
     const { becameOffline, lastSeen } = await presenceService.removeConnection(userId, socket.id);
 
     if (becameOffline && roomsToNotify.length > 0) {

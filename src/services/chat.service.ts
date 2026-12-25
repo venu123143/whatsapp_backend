@@ -28,11 +28,7 @@ import FancyError from "../utils/FancyError.js";
 import { assertValidObjectId, toObjectId, tryToObjectId } from "../utils/MongoUtility.js";
 import { presenceService } from "./presence.service.js";
 
-const serializeMessage = (
-  doc: IChatMessageDocument,
-  currentUserId: string,
-  clientTempId?: string
-): SerializedChatMessage => {
+const serializeMessage = (doc: IChatMessageDocument, currentUserId: string, clientTempId?: string): SerializedChatMessage => {
   const raw = doc.toJSON() as unknown as Record<string, unknown>;
   const id = doc._id.toString();
   const roomId = doc.room_id.toString();
@@ -47,10 +43,7 @@ const serializeMessage = (
   };
 };
 
-const hydratePresenceForConnections = async (
-  connections: AggregatedConnection[],
-  selfId: string
-): Promise<AggregatedConnection[]> =>
+const hydratePresenceForConnections = async (connections: AggregatedConnection[], selfId: string): Promise<AggregatedConnection[]> =>
   Promise.all(
     connections.map(async (conn) => {
       if (conn.conn_type !== "onetoone") return conn;
@@ -66,14 +59,8 @@ const hydratePresenceForConnections = async (
   );
 
 export const chatService = {
-  getUserConnectionsSummaryPage: async (
-    currentUserId: Types.ObjectId,
-    query: ChatsPageQuery = {}
-  ): Promise<ChatsPageResult> => {
-    const limit = Math.min(
-      query.limit && query.limit > 0 ? query.limit : 20,
-      LIMITS.MAX_CONNECTIONS_RETURNED
-    );
+  getUserConnectionsSummaryPage: async (currentUserId: Types.ObjectId, query: ChatsPageQuery = {}): Promise<ChatsPageResult> => {
+    const limit = Math.min(query.limit && query.limit > 0 ? query.limit : 20, LIMITS.MAX_CONNECTIONS_RETURNED);
     const parsedCursor = parseChatCursor(query.cursor);
 
     const rows = await connectionRepository.aggregateUserConnectionsSummary(currentUserId, {
@@ -92,19 +79,14 @@ export const chatService = {
     };
   },
 
-  getUserConnectionsAndMessages: async (
-    currentUserId: Types.ObjectId
-  ): Promise<AggregatedConnection[]> => {
+  getUserConnectionsAndMessages: async (currentUserId: Types.ObjectId): Promise<AggregatedConnection[]> => {
     const page = await chatService.getUserConnectionsSummaryPage(currentUserId, {
       limit: LIMITS.MAX_CONNECTIONS_RETURNED,
     });
     return page.connections;
   },
 
-  getRoomMessagesPage: async (
-    query: RoomMessagesQuery,
-    currentUserId: string
-  ): Promise<RoomMessagesPageResult> => {
+  getRoomMessagesPage: async (query: RoomMessagesQuery, currentUserId: string): Promise<RoomMessagesPageResult> => {
     const validRoomId = assertValidObjectId(query.room_id, "room ID");
     const roomObjectId = toObjectId(validRoomId);
     const connection = await connectionRepository.findByRoomId(validRoomId);
@@ -113,17 +95,10 @@ export const chatService = {
     }
     const isMember = connection.users.some((id) => id.toString() === currentUserId);
     if (!isMember) {
-      throw new FancyError(
-        "You are not a participant in this chat",
-        HTTP_STATUS.FORBIDDEN,
-        "FORBIDDEN"
-      );
+      throw new FancyError("You are not a participant in this chat", HTTP_STATUS.FORBIDDEN, "FORBIDDEN");
     }
 
-    const limit = Math.min(
-      query.limit && query.limit > 0 ? query.limit : LIMITS.DEFAULT_MESSAGES_PER_ROOM,
-      LIMITS.MAX_LIMIT
-    );
+    const limit = Math.min(query.limit && query.limit > 0 ? query.limit : LIMITS.DEFAULT_MESSAGES_PER_ROOM, LIMITS.MAX_LIMIT);
     const cursorId = query.cursor ? tryToObjectId(query.cursor) ?? undefined : undefined;
 
     const docs = await chatRepository.findRoomMessages(roomObjectId, currentUserId, limit, {
@@ -142,16 +117,9 @@ export const chatService = {
     };
   },
 
-  createConnection: async (
-    actor: IUserDocument,
-    userIds: string[],
-    connType: ConnectionType,
-    info?: CreateConnectionInfo | null
-  ): Promise<{ connection?: IConnectionDocument; error?: string; participantIds: string[] }> => {
+  createConnection: async (actor: IUserDocument, userIds: string[], connType: ConnectionType, info?: CreateConnectionInfo | null): Promise<{ connection?: IConnectionDocument; error?: string; participantIds: string[] }> => {
     const actorId = actor._id;
-    const uniquePeerIds = Array.from(
-      new Set(userIds.map(String).filter((id) => id && id !== actorId.toString()))
-    );
+    const uniquePeerIds = Array.from(new Set(userIds.map(String).filter((id) => id && id !== actorId.toString())));
 
     if (connType === "onetoone") {
       if (uniquePeerIds.length === 0) {
@@ -198,10 +166,7 @@ export const chatService = {
     return { connection, participantIds: uniquePeerIds };
   },
 
-  sendMessage: async (
-    actor: IUserDocument,
-    payload: ClientMessagePayload
-  ): Promise<{
+  sendMessage: async (actor: IUserDocument, payload: ClientMessagePayload): Promise<{
     senderAck: SerializedChatMessage;
     peerBroadcast: SerializedChatMessage;
     delivered: boolean;
@@ -250,10 +215,7 @@ export const chatService = {
     };
   },
 
-  editMessage: async (
-    actor: IUserDocument,
-    payload: EditMessagePayload
-  ): Promise<{
+  editMessage: async (actor: IUserDocument, payload: EditMessagePayload): Promise<{
     senderAck: SerializedChatMessage;
     peerBroadcast: SerializedChatMessage;
   } | null> => {
@@ -274,10 +236,7 @@ export const chatService = {
     };
   },
 
-  deleteMessage: async (
-    actor: IUserDocument,
-    payload: DeleteMessagePayload
-  ): Promise<{
+  deleteMessage: async (actor: IUserDocument, payload: DeleteMessagePayload): Promise<{
     senderAck: SerializedChatMessage;
     peerBroadcast: SerializedChatMessage | null;
   } | null> => {
@@ -305,10 +264,7 @@ export const chatService = {
     };
   },
 
-  markDelivered: async (
-    roomId: string,
-    messageIds: string[]
-  ): Promise<{ deliveredAt: string; validIds: string[] }> => {
+  markDelivered: async (roomId: string, messageIds: string[]): Promise<{ deliveredAt: string; validIds: string[] }> => {
     const roomObjectId = tryToObjectId(roomId);
     const objectIds = messageIds
       .map((id) => tryToObjectId(id))
@@ -325,11 +281,7 @@ export const chatService = {
     };
   },
 
-  markSeen: async (
-    roomId: string,
-    viewerId: string,
-    messageIds?: string[]
-  ): Promise<{ updatedIds: string[]; seenAt: string }> => {
+  markSeen: async (roomId: string, viewerId: string, messageIds?: string[]): Promise<{ updatedIds: string[]; seenAt: string }> => {
     const roomObjectId = tryToObjectId(roomId);
     const seenAt = new Date();
     if (!roomObjectId) {
@@ -341,21 +293,12 @@ export const chatService = {
         ? messageIds.map((id) => tryToObjectId(id)).filter((id): id is Types.ObjectId => id !== null)
         : null;
 
-    const updatedIds = await chatRepository.markMessagesSeen(
-      roomObjectId,
-      viewerId,
-      filterIds,
-      seenAt
-    );
+    const updatedIds = await chatRepository.markMessagesSeen(roomObjectId, viewerId, filterIds, seenAt);
 
     return { updatedIds, seenAt: seenAt.toISOString() };
   },
 
-  reactToMessage: async (
-    messageId: string,
-    userId: string,
-    emoji: string | null
-  ): Promise<MessageReaction[] | null> => {
+  reactToMessage: async (messageId: string, userId: string, emoji: string | null): Promise<MessageReaction[] | null> => {
     const validId = assertValidObjectId(messageId, "message ID");
     return chatRepository.setReaction(validId, userId, emoji);
   },

@@ -33,6 +33,7 @@ export const AUTH_CONSTANTS = {
   ACCESS_TOKEN_TTL_SECONDS: ACCESS_TOKEN_TTL_MINUTES * 60,
   ACCESS_TOKEN_TTL_MS: ACCESS_TOKEN_TTL_MINUTES * 60 * 1000,
   REFRESH_TOKEN_TTL_DAYS,
+  REFRESH_TOKEN_TTL_SECONDS: REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60,
   REFRESH_TOKEN_TTL_MS: REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
   REFRESH_REUSE_GRACE_MS: 10 * 1000,
   OTP_SESSION_TTL_MS: 10 * 60 * 1000,
@@ -67,6 +68,10 @@ export const REDIS_NAMES = {
 } as const;
 
 export const REDIS_KEYS = {
+  accessToken: (tokenHash: string): string => `auth:access:${tokenHash}`,
+  refreshToken: (tokenHash: string): string => `auth:refresh:${tokenHash}`,
+  tokenFamily: (family: string): string => `auth:family:${family}`,
+  userTokenFamilies: (userId: string): string => `auth:user:${userId}:families`,
   userSockets: (userId: string): string => `presence:user:${userId}:sockets`,
   userLastSeen: (userId: string): string => `presence:user:${userId}:lastSeen`,
   legacyUserConnected: (userId: string): string => `userId${userId}`,
@@ -89,3 +94,13 @@ export const ALLOWED_IMAGE_MIMES = new Set([
 ]);
 
 export const CALL_USER_PROJECTION = "socket_id name profile mobile _id" as const;
+
+export const S3_CONSTANTS = {
+  METADATA_VALUE_MAX_LENGTH: 1024,
+  SVG_MIME_TYPE: "image/svg+xml",
+  PUBLIC_CACHE_CONTROL: "public, max-age=31536000, immutable",
+  SIGNED_URL_TTL_SECONDS: 7 * 24 * 60 * 60,
+  LIST_MAX_KEYS: 1000,
+  LIST_DEFAULT_KEYS: 100,
+  DEFAULT_TTL_SECONDS: 31_536_000,
+} as const;

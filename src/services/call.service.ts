@@ -51,11 +51,7 @@ const persistSessionCache = async (session: ActiveCallSession): Promise<void> =>
 
   if (isRedisReady()) {
     try {
-      await redisClient.set(
-        REDIS_KEYS.activeCallByRoom(session.roomId),
-        JSON.stringify(session),
-        { EX: 60 * 60 * 6 }
-      );
+      await redisClient.set(REDIS_KEYS.activeCallByRoom(session.roomId), JSON.stringify(session), { EX: 60 * 60 * 6 });
     } catch (error) {
       logger.warn("calls", `Redis session cache write failed: ${(error as Error).message}`);
     }
@@ -99,11 +95,7 @@ const computeCallDurationSeconds = (answeredAt: Date | null | undefined, endedAt
   return Math.max(0, Math.round((endedAt.getTime() - answeredAt.getTime()) / 1000));
 };
 
-const resolveFinalStatus = (
-  hasBeenAnswered: boolean,
-  reason: CallEndReason,
-  explicitStatus?: CallStatus
-): CallStatus => {
+const resolveFinalStatus = (hasBeenAnswered: boolean, reason: CallEndReason, explicitStatus?: CallStatus): CallStatus => {
   if (explicitStatus) return explicitStatus;
   if (hasBeenAnswered) return "completed";
   if (reason === "rejected") return "rejected";
@@ -133,10 +125,7 @@ export const callService = {
       pin: dto.pin,
     }),
 
-  getCallsHistory: async (
-    userId: string,
-    pagination: PaginationQuery
-  ): Promise<PaginatedResult<ICallDocument>> => {
+  getCallsHistory: async (userId: string, pagination: PaginationQuery): Promise<PaginatedResult<ICallDocument>> => {
     const { items, total } = await callRepository.findHistoryForUser(userId, pagination);
     return {
       items,
@@ -147,10 +136,7 @@ export const callService = {
     };
   },
 
-  getLiveCalls: async (
-    statusQuery: CallStatus | undefined,
-    pagination: PaginationQuery
-  ): Promise<PaginatedResult<ICallDocument>> => {
+  getLiveCalls: async (statusQuery: CallStatus | undefined, pagination: PaginationQuery): Promise<PaginatedResult<ICallDocument>> => {
     const statuses: CallStatus[] = statusQuery ? [statusQuery] : ["live", "ringing"];
     const { items, total } = await callRepository.findByStatus(statuses, pagination);
     return {
@@ -250,11 +236,7 @@ export const callService = {
     return callDoc;
   },
 
-  markCallAnswered: async (
-    roomId: string,
-    answeredByUserId: string,
-    callId?: string
-  ): Promise<{ callId: string | null; answeredAt: Date }> => {
+  markCallAnswered: async (roomId: string, answeredByUserId: string, callId?: string): Promise<{ callId: string | null; answeredAt: Date }> => {
     const answeredAt = new Date();
     const session = await readActiveSession(roomId);
     const resolvedCallId = callId ?? session?.callId ?? null;
@@ -348,10 +330,7 @@ export const callService = {
 
     if (!updated) return null;
 
-    logger.info(
-      "calls",
-      `WS call finalized (${updated._id.toString()}) status=${finalStatus} duration=${callDuration}s reason=${resolvedReason}`
-    );
+    logger.info("calls", `WS call finalized (${updated._id.toString()}) status=${finalStatus} duration=${callDuration}s reason=${resolvedReason}`);
 
     return {
       call: updated,
@@ -362,9 +341,7 @@ export const callService = {
     };
   },
 
-  finalizeActiveCallsForDisconnectedUser: async (
-    userId: string
-  ): Promise<FinalizedCallResult[]> => {
+  finalizeActiveCallsForDisconnectedUser: async (userId: string): Promise<FinalizedCallResult[]> => {
     const rooms = Array.from(activeCallIdsByUser.get(userId) ?? []);
     const dbActiveCalls = await callRepository.findActiveForUser(userId);
     const roomSet = new Set<string>(rooms);

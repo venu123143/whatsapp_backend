@@ -9,11 +9,7 @@ export const userService = {
   getAllExcept: (currentUserId: string): Promise<IUserDocument[]> =>
     userRepository.findAllExcept(currentUserId),
 
-  updateProfile: async (
-    targetUserId: string,
-    actorUserId: string,
-    patch: UpdateUserDto
-  ): Promise<IUserDocument> => {
+  updateProfile: async (targetUserId: string, actorUserId: string, patch: UpdateUserDto): Promise<IUserDocument> => {
     const validTargetId = assertValidObjectId(targetUserId, "user ID");
     if (actorUserId !== validTargetId) {
       throw new FancyError("You can only update your own profile", HTTP_STATUS.FORBIDDEN, "FORBIDDEN");
@@ -26,11 +22,7 @@ export const userService = {
     return updated;
   },
 
-  updateAvatar: async (
-    targetUserId: string,
-    actorUserId: string,
-    files?: Express.Multer.File[]
-  ): Promise<IUserDocument> => {
+  updateAvatar: async (targetUserId: string, actorUserId: string, files?: Express.Multer.File[]): Promise<IUserDocument> => {
     const validTargetId = assertValidObjectId(targetUserId, "user ID");
     if (actorUserId !== validTargetId) {
       await mediaService.cleanupUploadedFiles(files);

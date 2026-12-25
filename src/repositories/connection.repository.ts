@@ -44,10 +44,7 @@ export const connectionRepository = {
   findByRoomId: (roomId: string): Promise<IConnectionDocument | null> =>
     ConnectionModel.findOne({ room_id: roomId }).exec(),
 
-  findOneToOneBetween: (
-    firstUserId: string | Types.ObjectId,
-    secondUserId: string | Types.ObjectId
-  ): Promise<IConnectionDocument | null> =>
+  findOneToOneBetween: (firstUserId: string | Types.ObjectId, secondUserId: string | Types.ObjectId): Promise<IConnectionDocument | null> =>
     ConnectionModel.findOne({
       conn_type: "onetoone",
       users: { $all: [firstUserId, secondUserId] },
@@ -64,25 +61,12 @@ export const connectionRepository = {
   create: (input: CreateConnectionInput): Promise<IConnectionDocument> =>
     ConnectionModel.create(input),
 
-  updateLastMessage: (
-    roomId: string,
-    messageId: Types.ObjectId
-  ): Promise<IConnectionDocument | null> =>
-    ConnectionModel.findOneAndUpdate(
-      { room_id: roomId },
-      { $set: { lastMessage: messageId } },
-      { new: true }
-    ).exec(),
+  updateLastMessage: (roomId: string, messageId: Types.ObjectId): Promise<IConnectionDocument | null> =>
+    ConnectionModel.findOneAndUpdate({ room_id: roomId }, { $set: { lastMessage: messageId } }, { new: true }).exec(),
 
-  aggregateUserConnectionsSummary: (
-    currentUserId: Types.ObjectId,
-    options: { cursor?: ParsedChatCursor | null; limit?: number } = {}
-  ): Promise<AggregatedConnection[]> => {
+  aggregateUserConnectionsSummary: (currentUserId: Types.ObjectId, options: { cursor?: ParsedChatCursor | null; limit?: number } = {}): Promise<AggregatedConnection[]> => {
     const currentUserIdString = currentUserId.toString();
-    const limit = Math.min(
-      options.limit && options.limit > 0 ? options.limit : 20,
-      LIMITS.MAX_CONNECTIONS_RETURNED
-    );
+    const limit = Math.min(options.limit && options.limit > 0 ? options.limit : 20, LIMITS.MAX_CONNECTIONS_RETURNED);
 
     const pipeline: PipelineStage[] = [
       { $match: { users: currentUserId } },
@@ -256,10 +240,7 @@ export const connectionRepository = {
     return ConnectionModel.aggregate<AggregatedConnection>(pipeline).exec();
   },
 
-  aggregateUserConnections: (
-    currentUserId: Types.ObjectId,
-    _messageLimit: number = LIMITS.DEFAULT_MESSAGES_PER_ROOM
-  ): Promise<AggregatedConnection[]> =>
+  aggregateUserConnections: (currentUserId: Types.ObjectId, _messageLimit: number = LIMITS.DEFAULT_MESSAGES_PER_ROOM): Promise<AggregatedConnection[]> =>
     connectionRepository.aggregateUserConnectionsSummary(currentUserId, {
       limit: LIMITS.MAX_CONNECTIONS_RETURNED,
     }),

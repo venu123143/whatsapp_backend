@@ -13,7 +13,6 @@ export interface IConnection {
   admins: Types.ObjectId[];
   online_status?: boolean | string;
   unreadCount: number;
-  messages: Types.ObjectId[];
   lastMessage?: Types.ObjectId | null;
   createdAt?: Date;
   updatedAt?: Date;

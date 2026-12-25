@@ -61,10 +61,7 @@ export const getLiveCalls = async (req: Request, res: Response): Promise<void> =
 
 export const updateCall = async (req: Request, res: Response): Promise<void> => {
   requireUserId(req);
-  const updated = await callService.updateCallRecord(
-    String(req.params.id),
-    req.body as UpdateCallDto
-  );
+  const updated = await callService.updateCallRecord(String(req.params.id), req.body as UpdateCallDto);
 
   res.status(HTTP_STATUS.OK).json({
     success: true,

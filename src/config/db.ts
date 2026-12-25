@@ -24,10 +24,7 @@ export const connectDatabase = async (): Promise<boolean> => {
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    logger.error(
-      "mongo",
-      `connection failed: ${message}, retrying in ${LIMITS.DB_RETRY_DELAY_MS / 1000}s`
-    );
+    logger.error("mongo", `connection failed: ${message}, retrying in ${LIMITS.DB_RETRY_DELAY_MS / 1000}s`);
     setTimeout(() => {
       void connectDatabase();
     }, LIMITS.DB_RETRY_DELAY_MS).unref();

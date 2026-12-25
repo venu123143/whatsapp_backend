@@ -12,10 +12,7 @@ const createSocketAuthError = (message: string): Error & { data: { code: string 
   return error;
 };
 
-export const socketMiddleware = async (
-  socket: AuthenticatedSocket,
-  next: (err?: Error) => void
-): Promise<void> => {
+export const socketMiddleware = async (socket: AuthenticatedSocket, next: (err?: Error) => void): Promise<void> => {
   const cookies = parseCookieHeader(socket.handshake.headers.cookie);
   const authToken = socket.handshake.auth?.token as string | undefined;
   const accessToken = cookies[AUTH_CONSTANTS.ACCESS_COOKIE] || authToken;
@@ -26,7 +23,7 @@ export const socketMiddleware = async (
   }
 
   try {
-    const decoded = tokenService.verifyAccessToken(accessToken);
+    const decoded = await tokenService.verifyAccessToken(accessToken);
     const user = await userRepository.findById(decoded._id);
     if (!user) {
       next(createSocketAuthError("Socket connection failed, user not found."));

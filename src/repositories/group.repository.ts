@@ -54,38 +54,22 @@ export const groupRepository = {
     GroupModel.findByIdAndDelete(groupId).exec(),
 
   addMember: (groupId: string, userId: string): Promise<IGroupDocument | null> =>
-    GroupModel.findByIdAndUpdate(
-      groupId,
-      { $addToSet: { users: userId } },
-      { new: true }
-    )
+    GroupModel.findByIdAndUpdate(groupId, { $addToSet: { users: userId } }, { new: true })
       .populate(GROUP_POPULATE)
       .exec(),
 
   addAdmin: (groupId: string, adminId: string): Promise<IGroupDocument | null> =>
-    GroupModel.findByIdAndUpdate(
-      groupId,
-      { $addToSet: { admins: adminId, users: adminId } },
-      { new: true }
-    )
+    GroupModel.findByIdAndUpdate(groupId, { $addToSet: { admins: adminId, users: adminId } }, { new: true })
       .populate(GROUP_POPULATE)
       .exec(),
 
   removeAdmin: (groupId: string, userId: string): Promise<IGroupDocument | null> =>
-    GroupModel.findByIdAndUpdate(
-      groupId,
-      { $pull: { admins: userId } },
-      { new: true }
-    )
+    GroupModel.findByIdAndUpdate(groupId, { $pull: { admins: userId } }, { new: true })
       .populate(GROUP_POPULATE)
       .exec(),
 
   removeMember: (groupId: string, userId: string): Promise<IGroupDocument | null> =>
-    GroupModel.findByIdAndUpdate(
-      groupId,
-      { $pull: { users: userId, admins: userId } },
-      { new: true }
-    )
+    GroupModel.findByIdAndUpdate(groupId, { $pull: { users: userId, admins: userId } }, { new: true })
       .populate(GROUP_POPULATE)
       .exec(),
 };

@@ -120,6 +120,7 @@ const chatMessageSchema = new Schema<IChatMessageDocument>(
   { collection: "messages", timestamps: false, versionKey: false }
 );
 
+chatMessageSchema.index({ room_id: 1, _id: -1 });
 chatMessageSchema.index({ room_id: 1, date: -1 });
 chatMessageSchema.index({ room_id: 1, seen: 1, "sender.id": 1 });
 

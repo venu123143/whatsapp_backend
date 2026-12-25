@@ -1,12 +1,11 @@
+import fs from "fs";
 import type { UploadedS3File } from "../types/index.js";
 import { uploadImage } from "../utils/Cloudinary.js";
 import { safeUnlink, safeUnlinkMany } from "../utils/fileCleanup.js";
-import { deleteFileFromS3, getFileUrlFromS3, uploadFileToS3 } from "../utils/S3Storage.js";
+import s3Service, { FolderNameEnum } from "./s3.service.js";
 
 export const mediaService = {
-  uploadSingleImageToCloudinary: async (
-    files?: Express.Multer.File[]
-  ): Promise<string | undefined> => {
+  uploadSingleImageToCloudinary: async (files?: Express.Multer.File[]): Promise<string | undefined> => {
     if (!files || files.length === 0) return undefined;
 
     const target = files[0];
@@ -22,11 +21,16 @@ export const mediaService = {
     try {
       return await Promise.all(
         files.map(async (file) => {
-          const filename = await uploadFileToS3(file);
-          return {
-            filename,
-            url: getFileUrlFromS3(filename),
-          };
+          const stream = fs.createReadStream(file.path);
+          try {
+            const url = await s3Service.uploadStream(file.filename, stream, file.originalname, file.mimetype, file.size, FolderNameEnum.FILES);
+            return {
+              filename: `${FolderNameEnum.FILES}/${file.filename}`,
+              url,
+            };
+          } finally {
+            stream.destroy();
+          }
         })
       );
     } finally {
@@ -34,7 +38,10 @@ export const mediaService = {
     }
   },
 
-  deleteFromS3: async (key: string): Promise<boolean> => deleteFileFromS3(key),
+  deleteFromS3: async (key: string): Promise<boolean> => {
+    await s3Service.deleteFile(key);
+    return true;
+  },
 
   cleanupUploadedFiles: async (files?: Express.Multer.File[]): Promise<void> => {
     if (!files || files.length === 0) return;

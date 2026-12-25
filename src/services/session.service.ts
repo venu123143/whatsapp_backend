@@ -43,11 +43,7 @@ export const sessionMiddleware = session({
 const storeUnavailable = (operation: string, error: unknown): FancyError => {
   const message = error instanceof Error ? error.message : String(error);
   logger.error("session", `${operation} failed: ${message}`);
-  return new FancyError(
-    "Session store is temporarily unavailable, please try again",
-    HTTP_STATUS.SERVICE_UNAVAILABLE,
-    "SESSION_STORE_UNAVAILABLE"
-  );
+  return new FancyError("Session store is temporarily unavailable, please try again", HTTP_STATUS.SERVICE_UNAVAILABLE, "SESSION_STORE_UNAVAILABLE");
 };
 
 export interface StoredOtpSession {
@@ -72,9 +68,7 @@ export const setSession = (sessionId: string, data: session.SessionData): Promis
     });
   });
 
-export const saveSession = (req: {
-  session: { save: (cb: (err?: unknown) => void) => void };
-}): Promise<void> =>
+export const saveSession = (req: { session: { save: (cb: (err?: unknown) => void) => void }; }): Promise<void> =>
   new Promise((resolve, reject) => {
     req.session.save((err?: unknown) => {
       if (err) return reject(storeUnavailable("save", err));

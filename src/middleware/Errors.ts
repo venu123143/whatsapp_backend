@@ -22,9 +22,7 @@ interface ExtendedError extends Error {
   keyValue?: Record<string, unknown>;
 }
 
-const normalizeError = (
-  err: ExtendedError
-): { statusCode: number; message: string; code?: string } => {
+const normalizeError = (err: ExtendedError): { statusCode: number; message: string; code?: string } => {
   if (err instanceof FancyError) {
     return {
       statusCode: err.statusCode,
@@ -87,12 +85,7 @@ const normalizeError = (
   };
 };
 
-export const ErrorHandler = (
-  err: ExtendedError,
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
+export const ErrorHandler = (err: ExtendedError, req: Request, res: Response, next: NextFunction): void => {
   if (res.headersSent) {
     next(err);
     return;

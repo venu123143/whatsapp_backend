@@ -27,19 +27,11 @@ const requireGroupAdmin = async (groupId: string, actorId: string): Promise<IGro
 };
 
 export const groupService = {
-  createGroup: async (
-    actorId: string,
-    payload: { name: string; users: string[]; description?: string; status?: string },
-    files?: Express.Multer.File[]
-  ): Promise<IGroupDocument> => {
+  createGroup: async (actorId: string, payload: { name: string; users: string[]; description?: string; status?: string }, files?: Express.Multer.File[]): Promise<IGroupDocument> => {
     const uniqueUsers = Array.from(new Set([...payload.users.map(String), actorId]));
     if (uniqueUsers.length > LIMITS.MAX_GROUP_MEMBERS) {
       await mediaService.cleanupUploadedFiles(files);
-      throw new FancyError(
-        `Number of users exceeds the limit of ${LIMITS.MAX_GROUP_MEMBERS}`,
-        HTTP_STATUS.BAD_REQUEST,
-        "VALIDATION_ERROR"
-      );
+      throw new FancyError(`Number of users exceeds the limit of ${LIMITS.MAX_GROUP_MEMBERS}`, HTTP_STATUS.BAD_REQUEST, "VALIDATION_ERROR");
     }
 
     const profile = (await mediaService.uploadSingleImageToCloudinary(files)) ?? "";
@@ -73,12 +65,7 @@ export const groupService = {
     return group;
   },
 
-  updateGroup: async (
-    groupId: string,
-    actorId: string,
-    dto: UpdateGroupDto,
-    files?: Express.Multer.File[]
-  ): Promise<IGroupDocument> => {
+  updateGroup: async (groupId: string, actorId: string, dto: UpdateGroupDto, files?: Express.Multer.File[]): Promise<IGroupDocument> => {
     try {
       await requireGroupAdmin(groupId, actorId);
     } catch (error) {
@@ -103,20 +90,12 @@ export const groupService = {
     await groupRepository.deleteById(groupId);
   },
 
-  addMember: async (
-    groupId: string,
-    actorId: string,
-    targetUserId: string
-  ): Promise<IGroupDocument> => {
+  addMember: async (groupId: string, actorId: string, targetUserId: string): Promise<IGroupDocument> => {
     const group = await requireGroupAdmin(groupId, actorId);
     const validTarget = assertValidObjectId(targetUserId, "user ID");
 
     if (group.users.length >= LIMITS.MAX_GROUP_MEMBERS) {
-      throw new FancyError(
-        `Group reached the maximum limit of ${LIMITS.MAX_GROUP_MEMBERS} members`,
-        HTTP_STATUS.BAD_REQUEST,
-        "VALIDATION_ERROR"
-      );
+      throw new FancyError(`Group reached the maximum limit of ${LIMITS.MAX_GROUP_MEMBERS} members`, HTTP_STATUS.BAD_REQUEST, "VALIDATION_ERROR");
     }
 
     const updated = await groupRepository.addMember(groupId, validTarget);
@@ -124,11 +103,7 @@ export const groupService = {
     return updated;
   },
 
-  addAdmin: async (
-    groupId: string,
-    actorId: string,
-    targetUserId: string
-  ): Promise<IGroupDocument> => {
+  addAdmin: async (groupId: string, actorId: string, targetUserId: string): Promise<IGroupDocument> => {
     await requireGroupAdmin(groupId, actorId);
     const validTarget = assertValidObjectId(targetUserId, "user ID");
     const updated = await groupRepository.addAdmin(groupId, validTarget);
@@ -136,11 +111,7 @@ export const groupService = {
     return updated;
   },
 
-  removeAdmin: async (
-    groupId: string,
-    actorId: string,
-    targetUserId: string
-  ): Promise<IGroupDocument> => {
+  removeAdmin: async (groupId: string, actorId: string, targetUserId: string): Promise<IGroupDocument> => {
     await requireGroupAdmin(groupId, actorId);
     const validTarget = assertValidObjectId(targetUserId, "user ID");
     const updated = await groupRepository.removeAdmin(groupId, validTarget);
@@ -148,11 +119,7 @@ export const groupService = {
     return updated;
   },
 
-  leaveOrRemoveMember: async (
-    groupId: string,
-    actorId: string,
-    targetUserId: string
-  ): Promise<IGroupDocument> => {
+  leaveOrRemoveMember: async (groupId: string, actorId: string, targetUserId: string): Promise<IGroupDocument> => {
     const validGroupId = assertValidObjectId(groupId, "group ID");
     const validTarget = assertValidObjectId(targetUserId, "user ID");
     const group = await groupRepository.findById(validGroupId);
@@ -169,10 +136,7 @@ export const groupService = {
     return updated;
   },
 
-  exportGroupBackup: async (
-    groupId: string,
-    actorId: string
-  ): Promise<Array<Partial<LegacyMessageDocument>>> => {
+  exportGroupBackup: async (groupId: string, actorId: string): Promise<Array<Partial<LegacyMessageDocument>>> => {
     await groupService.getGroupById(groupId, actorId);
     const messages = await MessageModel.find({ receiverId: groupId })
       .sort({ createdAt: 1 })

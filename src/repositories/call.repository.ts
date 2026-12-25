@@ -73,10 +73,7 @@ export const callRepository = {
       ],
     }).exec(),
 
-  findHistoryForUser: async (
-    userId: Types.ObjectId | string,
-    pagination: PaginationQuery
-  ): Promise<{ items: ICallDocument[]; total: number }> => {
+  findHistoryForUser: async (userId: Types.ObjectId | string, pagination: PaginationQuery): Promise<{ items: ICallDocument[]; total: number }> => {
     const filter = {
       $or: [
         { createdBy: userId },
@@ -99,10 +96,7 @@ export const callRepository = {
     return { items, total };
   },
 
-  findByStatus: async (
-    statuses: CallStatus[],
-    pagination: PaginationQuery
-  ): Promise<{ items: ICallDocument[]; total: number }> => {
+  findByStatus: async (statuses: CallStatus[], pagination: PaginationQuery): Promise<{ items: ICallDocument[]; total: number }> => {
     const filter = { status: { $in: statuses } };
 
     const [items, total] = await Promise.all([
@@ -118,10 +112,7 @@ export const callRepository = {
     return { items, total };
   },
 
-  updateById: (
-    id: string | Types.ObjectId,
-    input: UpdateCallRepoInput
-  ): Promise<ICallDocument | null> => {
+  updateById: (id: string | Types.ObjectId, input: UpdateCallRepoInput): Promise<ICallDocument | null> => {
     const updateDoc: Record<string, unknown> = {};
     const setFields: Record<string, unknown> = {};
 

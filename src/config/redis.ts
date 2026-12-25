@@ -29,11 +29,7 @@ export type RedisClient = ReturnType<typeof buildRedisClient>;
 
 const registry = new Map<string, RedisClient>();
 
-export const createRedisClient = (
-  name: string,
-  url?: string,
-  options: RedisClientOptions = {}
-): RedisClient => {
+export const createRedisClient = (name: string, url?: string, options: RedisClientOptions = {}): RedisClient => {
   const existing = registry.get(name);
   if (existing) return existing;
 

@@ -22,11 +22,7 @@ const requireUserId = (req: Request): string => {
 
 export const UpdateUser = async (req: Request, res: Response): Promise<void> => {
   const actorId = requireUserId(req);
-  const updated = await userService.updateProfile(
-    String(req.params.id),
-    actorId,
-    req.body as UpdateUserDto
-  );
+  const updated = await userService.updateProfile(String(req.params.id), actorId, req.body as UpdateUserDto);
   res.status(HTTP_STATUS.OK).json(updated);
 };
 

@@ -24,11 +24,7 @@ export const tryToObjectId = (id: string | Types.ObjectId): Types.ObjectId | nul
   return isValidObjectId(id) ? new mongoose.Types.ObjectId(id) : null;
 };
 
-export const parsePagination = (
-  rawPage: unknown,
-  rawLimit: unknown,
-  defaultLimit: number = LIMITS.DEFAULT_LIMIT
-): PaginationQuery => {
+export const parsePagination = (rawPage: unknown, rawLimit: unknown, defaultLimit: number = LIMITS.DEFAULT_LIMIT): PaginationQuery => {
   const parsedPage = Number.parseInt(String(rawPage ?? LIMITS.DEFAULT_PAGE), 10);
   const parsedLimit = Number.parseInt(String(rawLimit ?? defaultLimit), 10);
 

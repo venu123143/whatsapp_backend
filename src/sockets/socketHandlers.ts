@@ -2,15 +2,9 @@ import type { AuthenticatedSocket } from "../types/index.js";
 import { logger } from "../utils/logger.js";
 
 type AnySocketHandler = (...args: unknown[]) => unknown | Promise<unknown>;
-type AnySocketMiddleware = (
-  socket: AuthenticatedSocket,
-  next: (err?: Error) => void
-) => unknown | Promise<unknown>;
+type AnySocketMiddleware = (socket: AuthenticatedSocket, next: (err?: Error) => void) => unknown | Promise<unknown>;
 
-export const safeHandler = (
-  event: string,
-  handler: AnySocketHandler
-): AnySocketHandler => {
+export const safeHandler = (event: string, handler: AnySocketHandler): AnySocketHandler => {
   return async (...args: unknown[]) => {
     try {
       await handler(...args);
@@ -29,10 +23,7 @@ export const safeHandler = (
   };
 };
 
-export const safeMiddleware = (
-  name: string,
-  middleware: AnySocketMiddleware
-): AnySocketMiddleware => {
+export const safeMiddleware = (name: string, middleware: AnySocketMiddleware): AnySocketMiddleware => {
   return async (socket, next) => {
     try {
       await middleware(socket, next);
@@ -44,10 +35,6 @@ export const safeMiddleware = (
   };
 };
 
-export const on = (
-  socket: AuthenticatedSocket,
-  event: string,
-  handler: AnySocketHandler
-): void => {
+export const on = (socket: AuthenticatedSocket, event: string, handler: AnySocketHandler): void => {
   socket.on(event, safeHandler(event, handler));
 };

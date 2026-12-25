@@ -2,9 +2,7 @@ import { chatRepository } from "../repositories/chat.repository.js";
 import type { ClientMessagePayload, IChatMessageDocument } from "../types/index.js";
 import { toObjectId } from "../utils/MongoUtility.js";
 
-export const createMessage = (
-  message: ClientMessagePayload
-): Promise<IChatMessageDocument> =>
+export const createMessage = (message: ClientMessagePayload): Promise<IChatMessageDocument> =>
   chatRepository.create({
     room_id: toObjectId(message.room_id),
     message: message.message,

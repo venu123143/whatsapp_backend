@@ -18,11 +18,14 @@ export interface AppEnvConfig {
   };
   s3: {
     endpoint: string;
+    region: string;
+    accessKey: string;
     tokenId: string;
     secretKey: string;
     accountId: string;
     bucketName: string;
     publicUrl: string;
+    defaultTtl: number;
   };
   smtp: {
     host: string;

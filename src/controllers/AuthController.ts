@@ -82,7 +82,8 @@ export const getCurrentUser = async (req: Request, res: Response): Promise<void>
 
 export const logoutUser = async (req: Request, res: Response): Promise<void> => {
   const refreshCookie = req.cookies?.[AUTH_CONSTANTS.REFRESH_COOKIE] as string | undefined;
-  await authService.logout(refreshCookie);
+  const accessToken = tokenService.readAccessToken(req);
+  await tokenService.revokeSessionTokens(refreshCookie, accessToken);
   tokenService.clearAuthCookies(res);
   res.status(HTTP_STATUS.OK).json({
     success: true,

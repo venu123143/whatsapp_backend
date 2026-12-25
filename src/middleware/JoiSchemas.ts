@@ -47,26 +47,10 @@ export const createCallSchema = Joi.object({
 });
 
 export const updateCallSchema = Joi.object({
-  status: Joi.string().valid(
-    "ringing",
-    "live",
-    "completed",
-    "missed",
-    "rejected",
-    "cancelled",
-    "failed"
-  ),
+  status: Joi.string().valid("ringing", "live", "completed", "missed", "rejected", "cancelled", "failed"),
   userId: Joi.string().pattern(objectIdPattern),
   callDuration: Joi.number().min(0),
-  endReason: Joi.string().valid(
-    "completed",
-    "rejected",
-    "cancelled",
-    "missed",
-    "timeout",
-    "disconnect",
-    "error"
-  ),
+  endReason: Joi.string().valid("completed", "rejected", "cancelled", "missed", "timeout", "disconnect", "error"),
 }).min(1);
 
 export const groupMemberSchema = Joi.object({

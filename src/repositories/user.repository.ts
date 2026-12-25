@@ -26,14 +26,6 @@ export const userRepository = {
     return UserModel.findByIdAndUpdate(id, { $set: update }, { new: true }).exec();
   },
 
-  updatePresence: (
-    id: string | Types.ObjectId,
-    isOnline: boolean,
-    lastSeen: Date | null
-  ): Promise<IUserDocument | null> =>
-    UserModel.findByIdAndUpdate(
-      id,
-      { $set: { online_status: isOnline, lastSeen } },
-      { new: true }
-    ).exec(),
+  updatePresence: (id: string | Types.ObjectId, isOnline: boolean, lastSeen: Date | null): Promise<IUserDocument | null> =>
+    UserModel.findByIdAndUpdate(id, { $set: { online_status: isOnline, lastSeen } }, { new: true }).exec(),
 };

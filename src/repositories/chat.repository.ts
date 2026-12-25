@@ -33,12 +33,7 @@ export const chatRepository = {
   findById: (id: string | Types.ObjectId): Promise<IChatMessageDocument | null> =>
     ChatModel.findById(id).exec(),
 
-  findRoomMessages: (
-    roomId: Types.ObjectId,
-    userId: string,
-    limit: number,
-    options: { cursorId?: Types.ObjectId; beforeIso?: string } = {}
-  ): Promise<IChatMessageDocument[]> => {
+  findRoomMessages: (roomId: Types.ObjectId, userId: string, limit: number, options: { cursorId?: Types.ObjectId; beforeIso?: string } = {}): Promise<IChatMessageDocument[]> => {
     const filter: Record<string, unknown> = {
       room_id: roomId,
       deletedFor: { $ne: userId },
@@ -63,10 +58,7 @@ export const chatRepository = {
       .exec();
   },
 
-  editById: (
-    id: string | Types.ObjectId,
-    nextMessage: string
-  ): Promise<IChatMessageDocument | null> =>
+  editById: (id: string | Types.ObjectId, nextMessage: string): Promise<IChatMessageDocument | null> =>
     ChatModel.findByIdAndUpdate(
       id,
       {
@@ -93,32 +85,13 @@ export const chatRepository = {
       { new: true }
     ).exec(),
 
-  deleteForUser: (
-    id: string | Types.ObjectId,
-    userId: string
-  ): Promise<IChatMessageDocument | null> =>
-    ChatModel.findByIdAndUpdate(
-      id,
-      { $addToSet: { deletedFor: userId } },
-      { new: true }
-    ).exec(),
+  deleteForUser: (id: string | Types.ObjectId, userId: string): Promise<IChatMessageDocument | null> =>
+    ChatModel.findByIdAndUpdate(id, { $addToSet: { deletedFor: userId } }, { new: true }).exec(),
 
-  markMessagesDelivered: (
-    roomId: Types.ObjectId,
-    messageIds: Types.ObjectId[],
-    deliveredAt: Date
-  ): Promise<unknown> =>
-    ChatModel.updateMany(
-      { _id: { $in: messageIds }, room_id: roomId, status: "sent" },
-      { $set: { status: "delivered", deliveredAt } }
-    ).exec(),
+  markMessagesDelivered: (roomId: Types.ObjectId, messageIds: Types.ObjectId[], deliveredAt: Date): Promise<unknown> =>
+    ChatModel.updateMany({ _id: { $in: messageIds }, room_id: roomId, status: "sent" }, { $set: { status: "delivered", deliveredAt } }).exec(),
 
-  markMessagesSeen: async (
-    roomId: Types.ObjectId,
-    viewerId: string,
-    messageIds: Types.ObjectId[] | null,
-    seenAt: Date
-  ): Promise<string[]> => {
+  markMessagesSeen: async (roomId: Types.ObjectId, viewerId: string, messageIds: Types.ObjectId[] | null, seenAt: Date): Promise<string[]> => {
     const query: Record<string, unknown> = {
       room_id: roomId,
       "sender.id": { $ne: viewerId },
@@ -147,11 +120,7 @@ export const chatRepository = {
     return targetIds.map((id) => id.toString());
   },
 
-  setReaction: async (
-    messageId: string | Types.ObjectId,
-    userId: string,
-    emoji: string | null
-  ): Promise<MessageReaction[] | null> => {
+  setReaction: async (messageId: string | Types.ObjectId, userId: string, emoji: string | null): Promise<MessageReaction[] | null> => {
     const doc = await ChatModel.findById(messageId).exec();
     if (!doc) return null;
 

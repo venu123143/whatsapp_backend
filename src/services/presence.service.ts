@@ -40,10 +40,7 @@ export const presenceService = {
     return { becameOnline };
   },
 
-  removeConnection: async (
-    userId: string,
-    socketId: string
-  ): Promise<{ becameOffline: boolean; lastSeen: string | null }> => {
+  removeConnection: async (userId: string, socketId: string): Promise<{ becameOffline: boolean; lastSeen: string | null }> => {
     const localSet = memorySockets.get(userId);
     if (localSet) {
       localSet.delete(socketId);

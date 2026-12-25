@@ -80,42 +80,26 @@ export const deleteGroup = async (req: Request, res: Response): Promise<void> =>
 
 export const addUserToGroup = async (req: Request, res: Response): Promise<void> => {
   const actorId = requireUserId(req);
-  const updated = await groupService.addMember(
-    String(req.params.groupId),
-    actorId,
-    String(req.body._id)
-  );
+  const updated = await groupService.addMember(String(req.params.groupId), actorId, String(req.body._id));
   res.status(HTTP_STATUS.OK).json(updated);
 };
 
 export const addAdminToGroup = async (req: Request, res: Response): Promise<void> => {
   const actorId = requireUserId(req);
-  const updated = await groupService.addAdmin(
-    String(req.params.groupId),
-    actorId,
-    String(req.body._id)
-  );
+  const updated = await groupService.addAdmin(String(req.params.groupId), actorId, String(req.body._id));
   res.status(HTTP_STATUS.OK).json(updated);
 };
 
 export const deleteUserFromAdmins = async (req: Request, res: Response): Promise<void> => {
   const actorId = requireUserId(req);
-  const updated = await groupService.removeAdmin(
-    String(req.params.groupId),
-    actorId,
-    String(req.body._id)
-  );
+  const updated = await groupService.removeAdmin(String(req.params.groupId), actorId, String(req.body._id));
   res.status(HTTP_STATUS.OK).json(updated);
 };
 
 export const leaveUserFromGroup = async (req: Request, res: Response): Promise<void> => {
   const actorId = requireUserId(req);
   const targetUserId = req.body?._id ? String(req.body._id) : actorId;
-  const updated = await groupService.leaveOrRemoveMember(
-    String(req.params.groupId),
-    actorId,
-    targetUserId
-  );
+  const updated = await groupService.leaveOrRemoveMember(String(req.params.groupId), actorId, targetUserId);
   res.status(HTTP_STATUS.OK).json(updated);
 };
 
@@ -123,9 +107,6 @@ export const backupMessages = async (req: Request, res: Response): Promise<void>
   const actorId = requireUserId(req);
   const groupId = String(req.params.groupId);
   const backup = await groupService.exportGroupBackup(groupId, actorId);
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename="backup_group_${groupId}_${Date.now()}.json"`
-  );
+  res.setHeader("Content-Disposition", `attachment; filename="backup_group_${groupId}_${Date.now()}.json"`);
   res.status(HTTP_STATUS.OK).json({ success: true, count: backup.length, data: backup });
 };

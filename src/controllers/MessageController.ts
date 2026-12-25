@@ -43,10 +43,7 @@ export const getChatMessages = async (req: Request, res: Response): Promise<void
   const before = typeof req.query.before === "string" ? req.query.before : undefined;
   const limit = parseLimit(req.query.limit, 30, 100);
 
-  const page = await chatService.getRoomMessagesPage(
-    { room_id: roomId, cursor, before, limit },
-    req.user._id.toString()
-  );
+  const page = await chatService.getRoomMessagesPage({ room_id: roomId, cursor, before, limit }, req.user._id.toString());
 
   res.status(HTTP_STATUS.OK).json({
     success: true,

@@ -3,8 +3,28 @@ import type { IUserDocument } from "./user.types.js";
 export interface AccessTokenPayload {
   _id: string;
   type: "access";
+  jti: string;
+  family: string;
   iat: number;
   exp: number;
+}
+
+export interface StoredAccessToken {
+  userId: string;
+  family: string;
+  jti: string;
+  expiresAt: number;
+}
+
+export interface StoredRefreshToken {
+  userId: string;
+  family: string;
+  expiresAt: number;
+  usedAt: number | null;
+  revokedAt: number | null;
+  replacedByHash: string | null;
+  userAgent?: string;
+  ip?: string;
 }
 
 export interface IssuedTokens {

@@ -45,7 +45,6 @@ const connectionSchema = new Schema<IConnectionDocument>(
       type: Schema.Types.ObjectId,
       ref: "User",
     },
-    messages: [{ type: Schema.Types.ObjectId, ref: "Message" }],
   },
   { collection: "connections", timestamps: true, versionKey: false }
 );

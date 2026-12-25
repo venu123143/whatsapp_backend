@@ -30,11 +30,7 @@ export interface RegisterCallHandlersOptions {
   chatNamespace?: ChatNamespace;
 }
 
-const emitCallLogToChat = (
-  chatNamespace: ChatNamespace | undefined,
-  roomId: string,
-  payload: { callId: string; status: string; callDuration: number; endedAt: string }
-): void => {
+const emitCallLogToChat = (chatNamespace: ChatNamespace | undefined, roomId: string, payload: { callId: string; status: string; callDuration: number; endedAt: string }): void => {
   if (!chatNamespace) return;
   chatNamespace.to(roomId).emit("call_log_updated", {
     roomId,
@@ -45,10 +41,7 @@ const emitCallLogToChat = (
   });
 };
 
-export const registerCallHandlers = (
-  socket: CallsSocket,
-  options: RegisterCallHandlersOptions
-): void => {
+export const registerCallHandlers = (socket: CallsSocket, options: RegisterCallHandlersOptions): void => {
   const { callsNamespace, chatNamespace } = options;
   const user = socket.user;
   if (!user) {
@@ -59,12 +52,7 @@ export const registerCallHandlers = (
   const userId = user._id.toString();
   logger.info("calls", `Socket connected (${socket.id}) user=${userId}`);
 
-  const finalizeAndNotify = async (
-    roomId: string,
-    reason: CallEndReason,
-    callId?: string,
-    endedByUserId?: string
-  ) => {
+  const finalizeAndNotify = async (roomId: string, reason: CallEndReason, callId?: string, endedByUserId?: string) => {
     clearRingTimer(roomId);
     const finalized = await callService.finalizeWsCall({
       roomId,
@@ -207,11 +195,7 @@ export const registerCallHandlers = (
     if (!data?.to || !data?.answer) return;
 
     clearRingTimer(data.to);
-    const { callId, answeredAt } = await callService.markCallAnswered(
-      data.to,
-      userId,
-      data.callId
-    );
+    const { callId, answeredAt } = await callService.markCallAnswered(data.to, userId, data.callId);
     const answeredAtIso = answeredAt.toISOString();
 
     socket.to(data.to).emit("call-answer", {
@@ -224,9 +208,7 @@ export const registerCallHandlers = (
 
     if (typeof callback === "function") {
       (
-        callback as (
-          res: SocketAckResponse<{ callId: string | null; answeredAt: string }>
-        ) => void
+        callback as (res: SocketAckResponse<{ callId: string | null; answeredAt: string }>) => void
       )({
         success: true,
         data: { callId, answeredAt: answeredAtIso },
@@ -258,22 +240,11 @@ export const registerCallHandlers = (
     const data = rawData as CallSignalStopPayload;
     if (!data?.to) return;
 
-    const relayPayload = await finalizeAndNotify(
-      data.to,
-      data.reason ?? "completed",
-      data.callId,
-      userId
-    );
+    const relayPayload = await finalizeAndNotify(data.to, data.reason ?? "completed", data.callId, userId);
 
     if (typeof callback === "function") {
       (
-        callback as (
-          res: SocketAckResponse<{
-            callId: string | null;
-            callDuration: number;
-            status: string | null;
-          }>
-        ) => void
+        callback as (res: SocketAckResponse<{ callId: string | null; callDuration: number; status: string | null; }>) => void
       )({
         success: true,
         data: {
@@ -289,18 +260,11 @@ export const registerCallHandlers = (
     const data = rawData as CallSignalStopPayload;
     if (!data?.to) return;
 
-    const relayPayload = await finalizeAndNotify(
-      data.to,
-      "rejected",
-      data.callId,
-      userId
-    );
+    const relayPayload = await finalizeAndNotify(data.to, "rejected", data.callId, userId);
 
     if (typeof callback === "function") {
       (
-        callback as (
-          res: SocketAckResponse<{ callId: string | null; status: string | null }>
-        ) => void
+        callback as (res: SocketAckResponse<{ callId: string | null; status: string | null }>) => void
       )({
         success: true,
         data: { callId: relayPayload.callId, status: relayPayload.status },

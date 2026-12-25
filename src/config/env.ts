@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-import { DEFAULT_ALLOWED_ORIGINS } from "../constants/index.js";
+import { DEFAULT_ALLOWED_ORIGINS, S3_CONSTANTS } from "../constants/index.js";
 import type { AppEnvConfig } from "../types/index.js";
 
 dotenv.config();
@@ -42,13 +42,14 @@ export const env: AppEnvConfig = {
   },
   s3: {
     endpoint: process.env.S3_ENDPOINT ?? "",
+    region: process.env.S3_REGION ?? "auto",
+    accessKey: process.env.S3_ACCESS_KEY ?? process.env.S3_TOKEN_ID ?? "",
     tokenId: process.env.S3_TOKEN_ID ?? "",
     secretKey: process.env.S3_SECRET_KEY ?? "",
     accountId: process.env.S3_ACCOUNT_ID ?? "",
     bucketName: process.env.S3_BUCKET_NAME ?? "",
-    publicUrl:
-      process.env.S3_PUBLIC_URL ??
-      "https://pub-1dcaf054bca64dc586ed8817e6affbd4.r2.dev",
+    publicUrl: process.env.S3_PUBLIC_URL ?? "https://pub-1dcaf054bca64dc586ed8817e6affbd4.r2.dev",
+    defaultTtl: parsePort(process.env.S3_DEFAULT_TTL, S3_CONSTANTS.DEFAULT_TTL_SECONDS),
   },
   smtp: {
     host: process.env.SMTP_HOST ?? "smtp.gmail.com",

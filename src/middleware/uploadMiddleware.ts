@@ -36,11 +36,7 @@ const diskStorage = multer.diskStorage({
   },
 });
 
-const imageFileFilter = (
-  _req: Request,
-  file: Express.Multer.File,
-  cb: FileFilterCallback
-): void => {
+const imageFileFilter = (_req: Request, file: Express.Multer.File, cb: FileFilterCallback): void => {
   if (ALLOWED_IMAGE_MIMES.has(file.mimetype) || file.mimetype.startsWith("image/")) {
     cb(null, true);
     return;
@@ -65,11 +61,6 @@ export const chatUpload = multer({
   },
 });
 
-export const multerErrorHandler = (
-  err: unknown,
-  _req: Request,
-  _res: Response,
-  next: NextFunction
-): void => {
+export const multerErrorHandler = (err: unknown, _req: Request, _res: Response, next: NextFunction): void => {
   next(err);
 };
