@@ -33,7 +33,7 @@ import CallsRouter from "./routes/CallsRoute.js";
 import GroupRouter from "./routes/GroupRoute.js";
 import MsgRouter from "./routes/MessageRoute.js";
 import UserRouter from "./routes/UserRoute.js";
-import { connectSessionStore, sessionMiddleware } from "./services/session.service.js";
+import { connectSessionStore } from "./services/session.service.js";
 import { authorizeUser, joinUserToOwnRoom, registerChatHandlers } from "./sockets/chatNamespace.js";
 import { registerCallHandlers } from "./sockets/callsNamespace.js";
 import { safeMiddleware } from "./sockets/socketHandlers.js";
@@ -99,7 +99,6 @@ class AppServer {
     this.app.use(express.urlencoded({ extended: true, limit: "10mb" }));
     this.app.use(cookieParser());
     this.app.use(morgan(env.isProduction ? "combined" : "dev"));
-    this.app.use(sessionMiddleware);
 
     const authLimiter = rateLimit({
       windowMs: 15 * 60 * 1000,

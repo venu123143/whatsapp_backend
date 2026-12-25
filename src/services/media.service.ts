@@ -3,6 +3,7 @@ import type { UploadedS3File } from "../types/index.js";
 import { uploadImage } from "../utils/Cloudinary.js";
 import { safeUnlink, safeUnlinkMany } from "../utils/fileCleanup.js";
 import { resolveFileType } from "../utils/fileTypes.js";
+import { logger } from "../utils/logger.js";
 import s3Service, { FolderNameEnum } from "./s3.service.js";
 
 export const mediaService = {
@@ -49,6 +50,25 @@ export const mediaService = {
   deleteFromS3: async (key: string): Promise<boolean> => {
     await s3Service.deleteFile(key);
     return true;
+  },
+
+  /**
+   * Deletes an uploaded object from our S3/R2 bucket by its CDN/object URL.
+   * Safely ignores external URLs (not belonging to our bucket) and logs transient errors
+   * without throwing so message deletion always succeeds.
+   */
+  deleteByUrl: async (url?: string | null): Promise<boolean> => {
+    if (!url?.trim()) return false;
+    const key = s3Service.keyFromCDNUrl(url);
+    if (!key) return false;
+    try {
+      await s3Service.deleteFile(key);
+      logger.info("media", `Deleted S3 object: ${key}`);
+      return true;
+    } catch (error) {
+      logger.error("media", `Failed to delete S3 object: ${key}`, error);
+      return false;
+    }
   },
 
   cleanupUploadedFiles: async (files?: Express.Multer.File[]): Promise<void> => {

@@ -37,6 +37,7 @@ export const AUTH_CONSTANTS = {
   REFRESH_TOKEN_TTL_MS: REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
   REFRESH_REUSE_GRACE_MS: 10 * 1000,
   OTP_SESSION_TTL_MS: 10 * 60 * 1000,
+  USER_CACHE_TTL_SECONDS: 5 * 60,
 } as const;
 
 export const LIMITS = {
@@ -71,6 +72,7 @@ export const REDIS_NAMES = {
 export const REDIS_KEYS = {
   accessToken: (tokenHash: string): string => `auth:access:${tokenHash}`,
   refreshToken: (tokenHash: string): string => `auth:refresh:${tokenHash}`,
+  cachedUser: (userId: string): string => `auth:user:${userId}`,
   tokenFamily: (family: string): string => `auth:family:${family}`,
   userTokenFamilies: (userId: string): string => `auth:user:${userId}:families`,
   userSockets: (userId: string): string => `presence:user:${userId}:sockets`,

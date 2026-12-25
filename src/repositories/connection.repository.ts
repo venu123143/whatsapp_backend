@@ -1,7 +1,7 @@
 import { Types, type PipelineStage } from "mongoose";
 import { LIMITS, MESSAGE_CONSTANTS } from "../constants/index.js";
 import ConnectionModel from "../models/Connection.js";
-import type { AggregatedConnection, ConnectionType, IConnectionDocument } from "../types/index.js";
+import type { AggregatedConnection, ConnectionType, IChatMessage, IConnectionDocument } from "../types/index.js";
 
 export interface CreateConnectionInput {
   room_id: string;
@@ -308,6 +308,59 @@ export const connectionRepository = {
     );
 
     return ConnectionModel.aggregate<AggregatedConnection>(pipeline).exec();
+  },
+
+  /**
+   * Single-round-trip room check + cursor-paginated messages query.
+   * Uses the unique `connections.room_id` index to verify membership and fetches
+   * lean message objects (no Mongoose hydration, no `deletedFor` payload) using
+   * the `{ room_id: 1, _id: -1 }` compound index on `messages`.
+   */
+  getRoomMessagesWithMembership: async (
+    roomId: string,
+    roomObjectId: Types.ObjectId,
+    currentUserObjectId: Types.ObjectId,
+    currentUserId: string,
+    limit: number,
+    options: { cursorId?: Types.ObjectId; beforeIso?: string } = {}
+  ): Promise<{ exists: boolean; isMember: boolean; messages: Array<Omit<IChatMessage, "deletedFor">> }> => {
+    const useIdSort = Boolean(options.cursorId || !options.beforeIso);
+    const matchClause: Record<string, unknown> = {
+      $expr: { $eq: ["$$isMember", true] },
+      room_id: roomObjectId,
+      deletedFor: { $ne: currentUserId },
+    };
+    if (options.cursorId) {
+      matchClause._id = { $lt: options.cursorId };
+    } else if (options.beforeIso) {
+      matchClause.date = { $lt: options.beforeIso };
+    }
+
+    const [row] = await ConnectionModel.aggregate<{
+      isMember: boolean;
+      messages: Array<Omit<IChatMessage, "deletedFor">>;
+    }>([
+      { $match: { room_id: roomId } },
+      { $project: { _id: 0, isMember: { $in: [currentUserObjectId, "$users"] } } },
+      {
+        $lookup: {
+          from: "messages",
+          let: { isMember: "$isMember" },
+          pipeline: [
+            { $match: matchClause },
+            { $sort: useIdSort ? { _id: -1 } : { date: -1, _id: -1 } },
+            { $limit: limit + 1 },
+            { $project: { deletedFor: 0 } },
+          ],
+          as: "messages",
+        },
+      },
+    ]).exec();
+
+    if (!row) {
+      return { exists: false, isMember: false, messages: [] };
+    }
+    return { exists: true, isMember: Boolean(row.isMember), messages: row.messages ?? [] };
   },
 
   aggregateUserConnections: (currentUserId: Types.ObjectId, _messageLimit: number = LIMITS.DEFAULT_MESSAGES_PER_ROOM): Promise<AggregatedConnection[]> =>

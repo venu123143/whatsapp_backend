@@ -16,10 +16,11 @@ import { authMiddleware } from "../middleware/authMiddleware.js";
 import { sendOtpSchema, updateUserSchema, verifyOtpSchema } from "../middleware/JoiSchemas.js";
 import { chatUpload, uploadPhoto } from "../middleware/uploadMiddleware.js";
 import { validateBody } from "../middleware/validate.js";
+import { sessionMiddleware } from "../services/session.service.js";
 
 const router = express.Router();
 
-router.post("/sendotp", validateBody(sendOtpSchema), SendOtpViaSms);
+router.post("/sendotp", sessionMiddleware, validateBody(sendOtpSchema), SendOtpViaSms);
 router.post("/verifyotp", validateBody(verifyOtpSchema), verifyOtp);
 router.post("/refresh", refreshAccessToken);
 router.post("/logout", logoutUser);

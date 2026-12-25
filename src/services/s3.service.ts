@@ -80,9 +80,34 @@ export class S3Service {
     return `${this.getPublicBaseUrl()}/${cleanKey}`;
   }
 
+  private getKnownBaseUrls(): string[] {
+    const bases: string[] = [];
+    const publicBase = env.s3.publicUrl.trim().replace(/\/+$/, "");
+    if (publicBase) bases.push(publicBase);
+    const endpoint = env.s3.endpoint.trim().replace(/\/+$/, "");
+    const bucket = env.s3.bucketName.trim();
+    if (endpoint && bucket) {
+      const endpointBase = `${endpoint}/${bucket}`;
+      if (!bases.includes(endpointBase)) bases.push(endpointBase);
+    }
+    return bases;
+  }
+
   public keyFromCDNUrl(url: string): string | null {
-    const prefix = `${this.getPublicBaseUrl()}/`;
-    return url.startsWith(prefix) && url.length > prefix.length ? url.slice(prefix.length) : null;
+    const cleanUrl = url.split(/[?#]/)[0]?.trim() ?? "";
+    if (!cleanUrl) return null;
+    for (const base of this.getKnownBaseUrls()) {
+      const prefix = `${base}/`;
+      if (cleanUrl.startsWith(prefix) && cleanUrl.length > prefix.length) {
+        const rawKey = cleanUrl.slice(prefix.length);
+        try {
+          return decodeURIComponent(rawKey);
+        } catch {
+          return rawKey;
+        }
+      }
+    }
+    return null;
   }
 
   private sanitizeMetadataValue(value: string): string {

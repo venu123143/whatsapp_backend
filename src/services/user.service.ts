@@ -4,6 +4,7 @@ import type { IUserDocument, UpdateUserDto, UploadedS3File } from "../types/inde
 import FancyError from "../utils/FancyError.js";
 import { assertValidObjectId } from "../utils/MongoUtility.js";
 import { mediaService } from "./media.service.js";
+import { userCacheService } from "./userCache.service.js";
 
 export const userService = {
   getAllExcept: (currentUserId: string): Promise<IUserDocument[]> =>
@@ -19,6 +20,7 @@ export const userService = {
     if (!updated) {
       throw new FancyError("User not found", HTTP_STATUS.NOT_FOUND, "USER_NOT_FOUND");
     }
+    await userCacheService.invalidate(validTargetId);
     return updated;
   },
 
@@ -38,6 +40,7 @@ export const userService = {
     if (!updated) {
       throw new FancyError("User not found", HTTP_STATUS.NOT_FOUND, "USER_NOT_FOUND");
     }
+    await userCacheService.invalidate(validTargetId);
     return updated;
   },
 

@@ -16,6 +16,7 @@ import type {
   CreateConnectionInfo,
   DeleteMessagePayload,
   EditMessagePayload,
+  IChatMessage,
   IChatMessageDocument,
   IConnectionDocument,
   IUserDocument,
@@ -26,7 +27,18 @@ import type {
 } from "../types/index.js";
 import FancyError from "../utils/FancyError.js";
 import { assertValidObjectId, toObjectId, tryToObjectId } from "../utils/MongoUtility.js";
+import { mediaService } from "./media.service.js";
 import { presenceService } from "./presence.service.js";
+
+const serializeLeanMessage = (doc: Omit<IChatMessage, "deletedFor">, currentUserId: string, clientTempId?: string): SerializedChatMessage => ({
+  ...(doc as unknown as Omit<SerializedChatMessage, "_id" | "room_id" | "isMyMsg" | "send">),
+  _id: doc._id.toString(),
+  room_id: doc.room_id.toString(),
+  deletedFor: [],
+  clientTempId,
+  send: true,
+  isMyMsg: doc.sender.id === currentUserId,
+});
 
 const serializeMessage = (doc: IChatMessageDocument, currentUserId: string, clientTempId?: string): SerializedChatMessage => {
   const raw = doc.toJSON() as unknown as Record<string, unknown>;
@@ -97,25 +109,28 @@ export const chatService = {
   getRoomMessagesPage: async (query: RoomMessagesQuery, currentUserId: string): Promise<RoomMessagesPageResult> => {
     const validRoomId = assertValidObjectId(query.room_id, "room ID");
     const roomObjectId = toObjectId(validRoomId);
-    const connection = await connectionRepository.findByRoomId(validRoomId);
-    if (!connection) {
-      throw new FancyError("Chat not found", HTTP_STATUS.NOT_FOUND, "NOT_FOUND");
-    }
-    const isMember = connection.users.some((id) => id.toString() === currentUserId);
-    if (!isMember) {
-      throw new FancyError("You are not a participant in this chat", HTTP_STATUS.FORBIDDEN, "FORBIDDEN");
-    }
-
+    const currentUserObjectId = toObjectId(currentUserId);
     const limit = Math.min(query.limit && query.limit > 0 ? query.limit : LIMITS.DEFAULT_MESSAGES_PER_ROOM, LIMITS.MAX_LIMIT);
     const cursorId = query.cursor ? tryToObjectId(query.cursor) ?? undefined : undefined;
 
-    const docs = await chatRepository.findRoomMessages(roomObjectId, currentUserId, limit, {
-      cursorId,
-      beforeIso: cursorId ? undefined : query.before,
-    });
-    const hasMore = docs.length > limit;
-    const sliced = hasMore ? docs.slice(0, limit) : docs;
-    const ordered = sliced.reverse().map((doc) => serializeMessage(doc, currentUserId));
+    const result = await connectionRepository.getRoomMessagesWithMembership(
+      validRoomId,
+      roomObjectId,
+      currentUserObjectId,
+      currentUserId,
+      limit,
+      { cursorId, beforeIso: cursorId ? undefined : query.before }
+    );
+    if (!result.exists) {
+      throw new FancyError("Chat not found", HTTP_STATUS.NOT_FOUND, "NOT_FOUND");
+    }
+    if (!result.isMember) {
+      throw new FancyError("You are not a participant in this chat", HTTP_STATUS.FORBIDDEN, "FORBIDDEN");
+    }
+
+    const hasMore = result.messages.length > limit;
+    const sliced = hasMore ? result.messages.slice(0, limit) : result.messages;
+    const ordered = sliced.reverse().map((doc) => serializeLeanMessage(doc, currentUserId));
     const oldest = ordered[0];
 
     return {
@@ -260,8 +275,13 @@ export const chatService = {
 
     if (existing.sender.id !== actorId) return null;
 
+    const fileUrlToDelete = existing.file;
     const deleted = await chatRepository.softDeleteForEveryone(existing._id);
     if (!deleted) return null;
+
+    if (fileUrlToDelete) {
+      await mediaService.deleteByUrl(fileUrlToDelete);
+    }
 
     return {
       senderAck: serializeMessage(deleted, actorId),

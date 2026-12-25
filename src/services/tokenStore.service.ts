@@ -85,6 +85,25 @@ export const tokenStoreService = {
     await multi.exec();
   },
 
+  getAccessTokenAndCachedUser: async (tokenHash: string, userId: string): Promise<{ accessToken: StoredAccessToken | null; cachedUserRaw: string | null }> => {
+    assertRedisReady();
+    const [rawToken, cachedUserRaw] = await redisClient.mGet([
+      REDIS_KEYS.accessToken(tokenHash),
+      REDIS_KEYS.cachedUser(userId),
+    ]);
+    if (!rawToken) return { accessToken: null, cachedUserRaw };
+    try {
+      const parsed = JSON.parse(rawToken) as StoredAccessToken;
+      if (parsed.expiresAt <= Date.now()) {
+        await redisClient.del(REDIS_KEYS.accessToken(tokenHash));
+        return { accessToken: null, cachedUserRaw };
+      }
+      return { accessToken: parsed, cachedUserRaw };
+    } catch {
+      return { accessToken: null, cachedUserRaw };
+    }
+  },
+
   getAccessToken: async (tokenHash: string): Promise<StoredAccessToken | null> => {
     assertRedisReady();
     const raw = await redisClient.get(REDIS_KEYS.accessToken(tokenHash));

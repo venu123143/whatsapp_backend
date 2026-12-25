@@ -1,10 +1,13 @@
 import { Types } from "mongoose";
 import UserModel from "../models/UserModel.js";
-import type { IUserDocument, UpdateUserDto } from "../types/index.js";
+import type { IUser, IUserDocument, UpdateUserDto } from "../types/index.js";
 
 export const userRepository = {
   findById: (id: string | Types.ObjectId): Promise<IUserDocument | null> =>
     UserModel.findById(id).exec(),
+
+  findLeanById: (id: string | Types.ObjectId): Promise<IUser | null> =>
+    UserModel.findById(id).select("-chat").lean<IUser>().exec(),
 
   findByMobile: (mobile: string): Promise<IUserDocument | null> =>
     UserModel.findOne({ mobile }).exec(),

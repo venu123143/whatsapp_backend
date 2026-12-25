@@ -41,20 +41,26 @@ export const chatRepository = {
     if (options.cursorId) {
       filter._id = { $lt: options.cursorId };
       return ChatModel.find(filter)
+        .select("-deletedFor")
         .sort({ _id: -1 })
         .limit(limit + 1)
+        .lean<IChatMessageDocument[]>()
         .exec();
     }
     if (options.beforeIso) {
       filter.date = { $lt: options.beforeIso };
       return ChatModel.find(filter)
+        .select("-deletedFor")
         .sort({ date: -1, _id: -1 })
         .limit(limit + 1)
+        .lean<IChatMessageDocument[]>()
         .exec();
     }
     return ChatModel.find(filter)
+      .select("-deletedFor")
       .sort({ _id: -1 })
       .limit(limit + 1)
+      .lean<IChatMessageDocument[]>()
       .exec();
   },
 
