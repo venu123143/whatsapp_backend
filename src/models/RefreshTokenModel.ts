@@ -1,6 +1,6 @@
-import mongoose, { Schema, Document, Types } from "mongoose";
+import mongoose, { Schema, type Document, type Types } from "mongoose";
 
-export interface IRefreshToken extends Document {
+export interface IRefreshToken extends Document<Types.ObjectId> {
   user: Types.ObjectId;
   tokenHash: string;
   family: string;
@@ -14,16 +14,10 @@ export interface IRefreshToken extends Document {
   updatedAt?: Date;
 }
 
-/**
- * One document per issued refresh token.
- * Only the sha256 hash is stored, so a database leak does not hand out sessions.
- * `family` groups every token rotated out of the same login, which lets us kill
- * the whole chain when an already used token is replayed.
- */
-const refreshTokenSchema: Schema = new mongoose.Schema(
+const refreshTokenSchema = new Schema<IRefreshToken>(
   {
     user: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
       index: true,
@@ -54,13 +48,16 @@ const refreshTokenSchema: Schema = new mongoose.Schema(
       type: String,
       default: null,
     },
-    userAgent: String,
-    ip: String,
+    userAgent: {
+      type: String,
+    },
+    ip: {
+      type: String,
+    },
   },
   { collection: "refresh_tokens", timestamps: true, versionKey: false }
 );
 
-// mongo removes the document itself once the 45 day window is over.
 refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.model<IRefreshToken>("RefreshToken", refreshTokenSchema);

@@ -1,258 +1,131 @@
-import Group from '../models/GroupModel'
-import User from '../models/UserModel'
-import Message, { IChatMessage } from '../models/MessageModel'
-import { Request, Response } from "express";
-import { v4 as uuidv4 } from 'uuid';
-import fs from "fs"
-import { uploadImage } from '../utils/Cloudinary';
-// Controller functions
-export const createGroup = async (req: Request, res: Response) => {
-  const formData = req.body;
-  const name = req.body?.name
-  const users = JSON.parse(formData.users)
+import type { Request, Response } from "express";
+import { HTTP_STATUS } from "../constants/index.js";
+import { groupService } from "../services/group.service.js";
+import type { UpdateGroupDto } from "../types/index.js";
+import FancyError from "../utils/FancyError.js";
 
-  try {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Not authorized' });
-    }
-    const userId = req.user._id;
-
-    const uploader = (path: string) => uploadImage(path);
-    const files = req.files as Express.Multer.File[];
-
-    let profile = ""
-    for (const file of files) {
-      const { path } = file;
-      const newpath = await uploader(path);
-      profile = newpath.url
-      fs.unlinkSync(path);
-    }
-
-    if (!users.includes(userId)) {
-      users.push(userId);
-    }
-    console.log(name, profile);
-
-    if (users.length <= 50) {
-      const group = await Group.create({
-        name: name,
-        socket_id: uuidv4(),
-        users: users,
-        profile: profile,
-        admins: [userId],
-        createdBy: userId
-      })
-
-      const populatedGroup = await Group.findById(group._id)
-        .populate([
-          { path: 'users', model: User },
-          { path: 'createdBy', model: User },
-          { path: 'admins', model: User },
-        ])
-        .exec();
-      res.status(201).json(populatedGroup);
-    } else {
-      res.status(400).json({ error: 'Number of users exceeds the limit' });
-    }
-  } catch (error) {
-    console.log(error);
-
-    res.status(500).json({ error: 'Internal Server Error' });
+const requireUserId = (req: Request): string => {
+  if (!req.user) {
+    throw new FancyError("Not authorized", HTTP_STATUS.UNAUTHORIZED, "ACCESS_TOKEN_MISSING");
   }
+  return req.user._id.toString();
 };
 
-export const getGroups = async (req: Request, res: Response) => {
-  const userId = req.user?._id
-  try {
-    const groups = await Group.find({
-      $or: [
-        { users: { $in: [userId] } },   // Check if user is in the 'users' array
-        { admins: { $in: [userId] } },  // Check if user is in the 'admins' array
-        { createdBy: userId }, // Check if user is the creator of the group
-      ]
-    }).populate([
-      { path: 'users', model: User },
-      { path: 'createdBy', model: User },
-      { path: 'admins', model: User },
-    ]);
-    res.status(200).json(groups);
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+const parseUsersArray = (raw: unknown): string[] => {
+  if (Array.isArray(raw)) return raw.map(String);
+  if (typeof raw === "string") {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      throw new FancyError("Invalid users list JSON", HTTP_STATUS.BAD_REQUEST, "VALIDATION_ERROR");
+    }
   }
+  return [];
 };
 
-export const getGroupById = async (req: Request, res: Response) => {
-  const { groupId } = req.params;
-  try {
-    const group = await Group.findById(groupId);
-    if (!group) {
-      return res.status(404).json({ error: 'Group not found' });
-    }
-    res.status(200).json(group);
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
+export const createGroup = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  if (!name) {
+    throw new FancyError("Group name is required", HTTP_STATUS.BAD_REQUEST, "VALIDATION_ERROR");
   }
+
+  const users = parseUsersArray(req.body?.users);
+  const files = req.files as Express.Multer.File[] | undefined;
+
+  const group = await groupService.createGroup(
+    actorId,
+    {
+      name,
+      users,
+      description: req.body?.description as string | undefined,
+      status: req.body?.status as string | undefined,
+    },
+    files
+  );
+  res.status(HTTP_STATUS.CREATED).json(group);
 };
 
-export const updateGroup = async (req: Request, res: Response) => {
-  const { groupId } = req.params;
-  // const formData = req.body;
-  const name = req.body?.name
-  // const users = JSON.parse(formData.users)
-  const uploader = (path: string) => uploadImage(path);
-  const files = req.files as Express.Multer.File[];
-  let profile = ""
-  for (const file of files) {
-    const { path } = file;
-    const newpath = await uploader(path);
-    profile = newpath.url
-    fs.unlinkSync(path);
-  }
-  const status = req.body.status;
-  const description = req.body.description;
-
-  try {
-    const group = await Group.findByIdAndUpdate(groupId, { name, status, description, profile }, { new: true });
-    if (!group) {
-      return res.status(404).json({ error: 'Group not found' });
-    }
-    res.status(200).json(group);
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+export const getGroups = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const groups = await groupService.getUserGroups(actorId);
+  res.status(HTTP_STATUS.OK).json(groups);
 };
 
-export const deleteGroup = async (req: Request, res: Response) => {
-  const { groupId } = req.params;
-  try {
-    const group = await Group.findByIdAndDelete(groupId);
-    if (!group) {
-      return res.status(404).json({ error: 'Group not found' });
-    }
-    res.status(204).json({ message: 'Group deleted...!' });
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+export const getGroupById = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const group = await groupService.getGroupById(String(req.params.groupId), actorId);
+  res.status(HTTP_STATUS.OK).json(group);
 };
 
-export const addUserToGroup = async (req: Request, res: Response) => {
-  const groupId = req.params.groupId;
-  const userIdToAdd = req.body._id;
-  try {
-    const group = await Group.findById(groupId);
-
-    if (!group) {
-      return res.status(404).json({ error: 'Group not found' });
-    }
-    if (group.users.length < 50) {
-      const result = await Group.findByIdAndUpdate(
-        groupId,
-        { $addToSet: { users: userIdToAdd } },
-        { new: true }
-      );
-      res.status(200).json(result);
-    } else {
-      res.status(400).json({ error: "Can't add user, Group reaches the max Limit 50 ." });
-    }
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+export const updateGroup = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const files = req.files as Express.Multer.File[] | undefined;
+  const dto: UpdateGroupDto = {
+    name: req.body?.name as string | undefined,
+    status: req.body?.status as string | undefined,
+    description: req.body?.description as string | undefined,
+    profile: req.body?.profile as string | undefined,
+  };
+  const updated = await groupService.updateGroup(String(req.params.groupId), actorId, dto, files);
+  res.status(HTTP_STATUS.OK).json(updated);
 };
 
-export const addAdminToGroup = async (req: Request, res: Response) => {
-  const groupId = req.params.groupId;
-  const adminIdToAdd = req.body._id;
-  try {
-    const group = await Group.findById(groupId);
-
-    if (!group) {
-      return res.status(404).json({ error: 'Group not found' });
-    }
-    if (group.admins.length < 50) {
-      const result = await Group.findByIdAndUpdate(
-        groupId,
-        { $addToSet: { admins: adminIdToAdd } },
-        { new: true }
-      );
-      res.status(200).json(result);
-    } else {
-      res.status(400).json({ error: "Can't add user, Group reaches the max Limit 50 ." });
-    }
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+export const deleteGroup = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  await groupService.deleteGroup(String(req.params.groupId), actorId);
+  res.status(HTTP_STATUS.NO_CONTENT).send();
 };
 
-export const deleteUserFromAdmins = async (req: Request, res: Response) => {
-  const groupId = req.params.groupId;
-  const userIdToDelete = req.body._id;
-
-  try {
-    const group = await Group.findByIdAndUpdate(
-      groupId,
-      { $pull: { admins: userIdToDelete } },
-      { new: true }
-    );
-
-    if (!group) {
-      return res.status(404).json({ error: 'Group not found' });
-    }
-
-    res.status(200).json(group);
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+export const addUserToGroup = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const updated = await groupService.addMember(
+    String(req.params.groupId),
+    actorId,
+    String(req.body._id)
+  );
+  res.status(HTTP_STATUS.OK).json(updated);
 };
 
-export const leaveUserFromGroup = async (req: Request, res: Response) => {
-  const groupId = req.params.groupId;
-  const userIdToRemove = req.body._id;
-
-  try {
-    const group = await Group.findByIdAndUpdate(
-      groupId,
-      { $pull: { users: userIdToRemove } },
-      { new: true }
-    );
-
-    if (!group) {
-      return res.status(404).json({ error: 'Group not found' });
-    }
-
-    res.status(200).json(group);
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+export const addAdminToGroup = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const updated = await groupService.addAdmin(
+    String(req.params.groupId),
+    actorId,
+    String(req.body._id)
+  );
+  res.status(HTTP_STATUS.OK).json(updated);
 };
 
-export const backupMessages = async (req: Request, res: Response) => {
-  try {
-    const groupId = req.params.groupId;
-    const messages = await Message.find({ recieverId: groupId }).populate('senderId', 'username');
+export const deleteUserFromAdmins = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const updated = await groupService.removeAdmin(
+    String(req.params.groupId),
+    actorId,
+    String(req.body._id)
+  );
+  res.status(HTTP_STATUS.OK).json(updated);
+};
 
-    if (messages.length === 0) {
-      return res.status(404).json({ error: 'No messages found for the group' });
-    }
+export const leaveUserFromGroup = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const targetUserId = req.body?._id ? String(req.body._id) : actorId;
+  const updated = await groupService.leaveOrRemoveMember(
+    String(req.params.groupId),
+    actorId,
+    targetUserId
+  );
+  res.status(HTTP_STATUS.OK).json(updated);
+};
 
-    const backupData = messages.map((message: any) => {
-      return {
-        message: message.message,
-        msg_type: message.msg_type,
-        seen: message.seen,
-        createdAt: message.createdAt,
-        updatedAt: message.updatedAt,
-        senderId: message.senderId,
-        recieverId: message.recieverId,
-      };
-    });
-
-    // Save the messages to a JSON file or perform any other backup operation
-    const backupFileName = `backup_group_${groupId}_${Date.now()}.json`;
-    fs.writeFileSync(backupFileName, JSON.stringify(backupData, null, 2));
-
-    res.status(200).json({ success: true, backupFileName });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+export const backupMessages = async (req: Request, res: Response): Promise<void> => {
+  const actorId = requireUserId(req);
+  const groupId = String(req.params.groupId);
+  const backup = await groupService.exportGroupBackup(groupId, actorId);
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="backup_group_${groupId}_${Date.now()}.json"`
+  );
+  res.status(HTTP_STATUS.OK).json({ success: true, count: backup.length, data: backup });
 };

@@ -1,33 +1,25 @@
-import MessageModel from '../models/ChatModel';  // Assuming the model is in this path
+import { chatRepository } from "../repositories/chat.repository.js";
+import type { ClientMessagePayload, IChatMessageDocument } from "../types/index.js";
+import { toObjectId } from "../utils/MongoUtility.js";
 
-// Function to create a message in MongoDB
-async function createMessage(message: any) {
-    const newMessage = new MessageModel({
-        room_id: message.room_id,
-        message: message.message,
-        file: message.file,
-        date: message.date,
-        msgType: message.msgType,
-        sender: {
-            id: message.sender.id,
-            name: message.sender.name,
-            mobile: message.sender.mobile
-        },
-        conn_type: message.conn_type,
-        seen: message.seen,
-        replyFor: message.replyFor ? {
-            id: message.replyFor.id,
-            message: message.replyFor.message,
-            name: message.replyFor.name
-        } : null  // Only include replyFor if it exists
-    });
+export const createMessage = (
+  message: ClientMessagePayload
+): Promise<IChatMessageDocument> =>
+  chatRepository.create({
+    room_id: toObjectId(message.room_id),
+    message: message.message,
+    file: message.file ?? null,
+    date: message.date ?? new Date().toISOString(),
+    msgType: message.msgType,
+    sender: {
+      id: message.sender?.id ?? "",
+      name: message.sender?.name,
+      mobile: message.sender?.mobile ?? "",
+      profile: message.sender?.profile,
+    },
+    conn_type: message.conn_type,
+    seen: Boolean(message.seen),
+    replyFor: message.replyFor ?? null,
+  });
 
-    // Save the message to MongoDB
-    const savedMessage = await newMessage.save();
-    return savedMessage
-
-}
-
-export default {
-    createMessage
-};
+export default { createMessage };

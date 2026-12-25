@@ -1,74 +1,82 @@
 import {
-    S3Client,
-    PutObjectCommand,
-    GetObjectCommand,
-    DeleteObjectCommand,
-    DeleteObjectsCommand,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  PutObjectCommand,
+  S3Client,
 } from "@aws-sdk/client-s3";
-import fs from "fs"
+import fs from "fs";
+import { env } from "../config/env.js";
+import { HTTP_STATUS } from "../constants/index.js";
+import FancyError from "./FancyError.js";
+import { logger } from "./logger.js";
 
-const s3 = new S3Client({
-    region: "auto",
-    endpoint: process.env.S3_ENDPOINT as string,
-    credentials: {
-        accessKeyId: process.env.S3_TOKEN_ID as string,
-        secretAccessKey: process.env.S3_SECRET_KEY as string,
-        accountId: process.env.S3_ACCOUNT_ID as string
-    }
-});
+let clientInstance: S3Client | null = null;
 
-export const uploadFileToS3 = async (file: Express.Multer.File) => {
-    const readStream = fs.createReadStream(file.path as string);
-    const params = {
-        Bucket: process.env.S3_BUCKET_NAME as string,
+const getS3Client = (): S3Client => {
+  if (!clientInstance) {
+    clientInstance = new S3Client({
+      region: "auto",
+      endpoint: env.s3.endpoint,
+      credentials: {
+        accessKeyId: env.s3.tokenId,
+        secretAccessKey: env.s3.secretKey,
+      },
+    });
+  }
+  return clientInstance;
+};
+
+export const uploadFileToS3 = async (file: Express.Multer.File): Promise<string> => {
+  const readStream = fs.createReadStream(file.path);
+  try {
+    await getS3Client().send(
+      new PutObjectCommand({
+        Bucket: env.s3.bucketName,
         Key: file.filename,
         Body: readStream,
         ContentType: file.mimetype,
-    };
-    const command = new PutObjectCommand(params);
-    await s3.send(command);
+      })
+    );
     return file.filename;
+  } finally {
+    readStream.destroy();
+  }
 };
 
-
-export const getFileUrlFromS3 = async (key: string) => {
-    const publicUrl = `https://pub-1dcaf054bca64dc586ed8817e6affbd4.r2.dev/${key}`
-    return publicUrl;
+export const getFileUrlFromS3 = (key: string): string => {
+  const baseUrl = env.s3.publicUrl.replace(/\/+$/, "");
+  return `${baseUrl}/${encodeURIComponent(key)}`;
 };
 
-export const deleteFileFromS3 = async (key: string) => {
-    const params = {
-        Bucket: process.env.S3_BUCKET_NAME as string,
+export const deleteFileFromS3 = async (key: string): Promise<boolean> => {
+  try {
+    await getS3Client().send(
+      new DeleteObjectCommand({
+        Bucket: env.s3.bucketName,
         Key: key,
-    };
-    const command = new DeleteObjectCommand(params);
-
-    try {
-        const result = await s3.send(command);
-        return result
-    } catch (error: any) {
-        throw new Error("Unable to delete file from S3");
-    }
+      })
+    );
+    return true;
+  } catch (error) {
+    logger.error("s3", `Unable to delete file ${key}`, error);
+    throw new FancyError("Unable to delete file from storage", HTTP_STATUS.BAD_REQUEST);
+  }
 };
 
-export const deleteMultipleFilesFromS3 = async (keys: string[]) => {
-    const params = {
-        Bucket: process.env.S3_BUCKET_NAME as string,
+export const deleteMultipleFilesFromS3 = async (keys: string[]): Promise<string[]> => {
+  if (keys.length === 0) return [];
+  try {
+    const response = await getS3Client().send(
+      new DeleteObjectsCommand({
+        Bucket: env.s3.bucketName,
         Delete: {
-            Objects: keys.map((key) => ({ Key: key })),
+          Objects: keys.map((key) => ({ Key: key })),
         },
-    };
-    const command = new DeleteObjectsCommand(params);
-
-    try {
-        const response = await s3.send(command);
-        console.log(`Files deleted successfully: ${keys}`);
-        return response.Deleted;
-    } catch (error: any) {
-        console.error(`Error deleting multiple files: ${keys}`, error);
-        throw new Error("Unable to delete files from S3");
-    }
+      })
+    );
+    return (response.Deleted ?? []).map((item) => item.Key ?? "").filter(Boolean);
+  } catch (error) {
+    logger.error("s3", `Unable to delete multiple files`, error);
+    throw new FancyError("Unable to delete files from storage", HTTP_STATUS.BAD_REQUEST);
+  }
 };
-
-
-

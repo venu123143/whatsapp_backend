@@ -1,13 +1,21 @@
 import express from "express";
-import { authMiddleware } from '../middleware/authMiddleware'
-import { createCall, getCalls, updateCall,getLiveCalls } from "../controllers/CallsController";
+import {
+  createCall,
+  getCalls,
+  getLiveCalls,
+  updateCall,
+} from "../controllers/CallsController.js";
+import { authMiddleware } from "../middleware/authMiddleware.js";
+import { createCallSchema, updateCallSchema } from "../middleware/JoiSchemas.js";
+import { validateBody } from "../middleware/validate.js";
 
 const router = express.Router();
 
-router.post('/create-call', authMiddleware, createCall)
-router.get('/get-calls-history', authMiddleware, getCalls)
-router.get('/get-live-calls', authMiddleware, getLiveCalls)
-router.put('/update-call/:id', authMiddleware, updateCall)
-// router.get('/logout', logoutUser)
+router.use(authMiddleware);
+
+router.post("/create-call", validateBody(createCallSchema), createCall);
+router.get("/get-calls-history", getCalls);
+router.get("/get-live-calls", getLiveCalls);
+router.put("/update-call/:id", validateBody(updateCallSchema), updateCall);
 
 export default router;

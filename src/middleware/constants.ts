@@ -1,14 +1,17 @@
+import { HTTP_STATUS } from "../constants/index.js";
+
 export interface Constants {
-    VALIDATION_ERROR: number,
-    UNAUTHORIZED_ERROR: number,
-    FORBIDDEN: number,
-    NOT_FOUND: number,
-    SERVER_ERROR: number
+  VALIDATION_ERROR: number;
+  UNAUTHORIZED_ERROR: number;
+  FORBIDDEN: number;
+  NOT_FOUND: number;
+  SERVER_ERROR: number;
 }
+
 export const constants: Constants = {
-    VALIDATION_ERROR: 400,
-    UNAUTHORIZED_ERROR: 401,
-    FORBIDDEN: 403,
-    NOT_FOUND: 404,
-    SERVER_ERROR: 500
-}
+  VALIDATION_ERROR: HTTP_STATUS.BAD_REQUEST,
+  UNAUTHORIZED_ERROR: HTTP_STATUS.UNAUTHORIZED,
+  FORBIDDEN: HTTP_STATUS.FORBIDDEN,
+  NOT_FOUND: HTTP_STATUS.NOT_FOUND,
+  SERVER_ERROR: HTTP_STATUS.INTERNAL_ERROR,
+};

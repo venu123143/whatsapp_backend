@@ -1,39 +1,48 @@
-import mongoose from "mongoose"
-
-const RETRY_DELAY_MS = 5_000;
+import mongoose from "mongoose";
+import { LIMITS } from "../constants/index.js";
+import { env } from "./env.js";
+import { logger } from "../utils/logger.js";
 
 mongoose.connection.on("error", (error: Error) => {
-    // driver level errors are logged; mongoose keeps retrying on its own.
-    console.error(`[mongo] ${error.message}`);
+  logger.error("mongo", error.message);
 });
-mongoose.connection.on("disconnected", () => console.warn("[mongo] disconnected"));
-mongoose.connection.on("reconnected", () => console.log("[mongo] reconnected"));
+mongoose.connection.on("disconnected", () => logger.warn("mongo", "disconnected"));
+mongoose.connection.on("reconnected", () => logger.info("mongo", "reconnected"));
 
-/**
- * Connects in the background and keeps retrying. A database that is briefly
- * unreachable should delay requests, not kill the process.
- */
 export const connectDatabase = async (): Promise<boolean> => {
-    const uri = process.env.DATABASE;
-    if (!uri) {
-        console.error("[mongo] DATABASE is not configured, skipping connection");
-        return false;
-    }
+  if (!env.databaseUrl) {
+    logger.error("mongo", "DATABASE is not configured, skipping connection");
+    return false;
+  }
 
-    try {
-        await mongoose.connect(uri, {
-            serverSelectionTimeoutMS: 10_000,
-            maxPoolSize: 20,
-        });
-        console.log("[mongo] connection sucessful");
-        return true;
-    } catch (error: any) {
-        console.error(`[mongo] connection failed: ${error?.message}, retrying in ${RETRY_DELAY_MS / 1000}s`);
-        setTimeout(() => { void connectDatabase(); }, RETRY_DELAY_MS).unref();
-        return false;
-    }
+  try {
+    await mongoose.connect(env.databaseUrl, {
+      serverSelectionTimeoutMS: LIMITS.DB_SERVER_SELECTION_TIMEOUT_MS,
+      maxPoolSize: LIMITS.DB_MAX_POOL_SIZE,
+    });
+    logger.info("mongo", "connection successful");
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.error(
+      "mongo",
+      `connection failed: ${message}, retrying in ${LIMITS.DB_RETRY_DELAY_MS / 1000}s`
+    );
+    setTimeout(() => {
+      void connectDatabase();
+    }, LIMITS.DB_RETRY_DELAY_MS).unref();
+    return false;
+  }
+};
+
+export const disconnectDatabase = async (): Promise<void> => {
+  if (mongoose.connection.readyState === 1) {
+    await mongoose.disconnect();
+  } else if (mongoose.connection.readyState !== 0) {
+    await mongoose.connection.destroy();
+  }
 };
 
 export const isDatabaseHealthy = (): boolean => mongoose.connection.readyState === 1;
 
-export default connectDatabase
+export default connectDatabase;

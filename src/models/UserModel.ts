@@ -1,41 +1,31 @@
-import mongoose, { Schema, Document } from "mongoose";
+import mongoose, { Schema } from "mongoose";
+import type { IUserDocument } from "../types/index.js";
 
-export interface IUser extends Document {
-  name?: string;
-  socket_id: string;
-  about?: string;
-  mobile: string;
-  profile?: string;
-  unreadCount: number;
-  lastMessage: any;
-  loginType: string;
-  status: string;
-  online_status: string;
-  createdAt?: Date;
-  updatedAt?: Date;
-  chat: Array<any>;
-}
-
-// user schema.
-const userSchema: Schema = new mongoose.Schema(
+const userSchema = new Schema<IUserDocument>(
   {
     name: {
       type: String,
+      trim: true,
     },
     socket_id: {
       type: String,
+      required: true,
       unique: true,
     },
     about: {
-      type: String
+      type: String,
+      trim: true,
+      default: "",
     },
     mobile: {
       type: String,
       required: true,
       unique: true,
+      trim: true,
     },
     profile: {
       type: String,
+      default: "",
     },
     loginType: {
       type: String,
@@ -44,26 +34,33 @@ const userSchema: Schema = new mongoose.Schema(
       type: String,
     },
     online_status: {
-      type: String,
+      type: Schema.Types.Mixed,
+      default: false,
+    },
+    lastSeen: {
+      type: Date,
+      default: null,
     },
     unreadCount: {
       type: Number,
-      default: 0
+      default: 0,
     },
     lastMessage: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "Message",
-      default: null
+      default: null,
     },
     chat: [
       {
-        type: mongoose.Schema.Types.ObjectId,
+        type: Schema.Types.ObjectId,
         ref: "Message",
       },
     ],
   },
-  { collection: "users", timestamps: true, versionKey: false, }
+  { collection: "users", timestamps: true, versionKey: false }
 );
 
+userSchema.index({ name: 1 });
 
-export default mongoose.model<IUser>("User", userSchema);
+export type IUser = IUserDocument;
+export default mongoose.model<IUserDocument>("User", userSchema);

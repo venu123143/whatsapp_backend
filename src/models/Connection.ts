@@ -1,68 +1,58 @@
-import mongoose, { Types, Schema, Document } from 'mongoose';
+import mongoose, { Schema } from "mongoose";
+import type { ConnectionType, IConnectionDocument } from "../types/index.js";
 
-export type ConnectionType = 'onetoone' | 'group';
-
-export interface IConnection extends Document {
-    room_id: string;
-    about: string;
-    users: Types.ObjectId[];  // List of user ObjectIds
-    conn_type: ConnectionType;   // Either 'onetoone' or 'group'
-    conn_name?: string;  // Optional, only for groups
-    profile: string;
-    createdBy: Types.ObjectId;
-    admins: Types.ObjectId[];
-    online_status: string;
-    unreadCount: number;
-    messages: Types.ObjectId[];  // Associated messages
-    lastMessage: any
-}
-
-const connectionSchema: Schema = new mongoose.Schema<IConnection>({
+const connectionSchema = new Schema<IConnectionDocument>(
+  {
     room_id: {
-        type: String,
-        required: true,
-        unique: true
+      type: String,
+      required: true,
+      unique: true,
     },
     conn_type: {
-        type: String,
-        enum: ['onetoone', 'group'],
-        required: true,
+      type: String,
+      enum: ["onetoone", "group"],
+      required: true,
     },
     conn_name: {
-        type: String,
-        required: false
+      type: String,
+      trim: true,
     },
     about: {
-        type: String
+      type: String,
+      trim: true,
+      default: "",
     },
     online_status: {
-        type: String, 
+      type: Schema.Types.Mixed,
+      default: false,
     },
     unreadCount: {
-        type: Number,
-        default: 0
+      type: Number,
+      default: 0,
     },
     lastMessage: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Message",
-        default: null
+      type: Schema.Types.ObjectId,
+      ref: "Message",
+      default: null,
     },
-    users: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-    admins: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    users: [{ type: Schema.Types.ObjectId, ref: "User", required: true }],
+    admins: [{ type: Schema.Types.ObjectId, ref: "User" }],
     profile: {
-        type: String,
+      type: String,
+      default: "",
     },
     createdBy: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User"
+      type: Schema.Types.ObjectId,
+      ref: "User",
     },
-    messages: [
-        {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Message",
-        },
-    ]
+    messages: [{ type: Schema.Types.ObjectId, ref: "Message" }],
+  },
+  { collection: "connections", timestamps: true, versionKey: false }
+);
 
-}, { collection: "connections", timestamps: true, versionKey: false });
+connectionSchema.index({ users: 1, updatedAt: -1 });
+connectionSchema.index({ conn_type: 1, users: 1 });
 
-export default mongoose.model<IConnection>('Connection', connectionSchema);
+export type { ConnectionType };
+export type IConnection = IConnectionDocument;
+export default mongoose.model<IConnectionDocument>("Connection", connectionSchema);

@@ -1,79 +1,39 @@
-// Email interface
-export interface Email {
-    to: string,
-    text: string,
-    subject: string;
-    html: string;
-}
-import nodemailer, { TransportOptions, Transporter } from 'nodemailer'
+import nodemailer, { type Transporter } from "nodemailer";
+import { env } from "../config/env.js";
 
-
-// function createTransporter(provider: string): Transporter {
-//     let transporter: Transporter;
-//     switch (provider.toLowerCase()) {
-//         case 'gmail':
-//             transporter = nodemailer.createTransport({
-//                 service: 'gmail',
-//                 auth: {
-//                     user: process.env.GMAIL_SMTP_MAIL,
-//                     pass: process.env.GMAIL_SMTP_PASSWORD,
-//                 },
-//             });
-//             break;
-
-//         case 'yahoo':
-//             transporter = nodemailer.createTransport({
-//                 service: 'yahoo',
-//                 auth: {
-//                     user: process.env.YAHOO_SMTP_MAIL,
-//                     pass: process.env.YAHOO_SMTP_PASSWORD,
-//                 },
-//             });
-//             break;
-
-//         case 'outlook':
-//             transporter = nodemailer.createTransport({
-//                 host: 'smtp.office365.com',
-//                 port: 587,
-//                 secure: false,
-//                 auth: {
-//                     user: process.env.OUTLOOK_SMTP_MAIL,
-//                     pass: process.env.OUTLOOK_SMTP_PASSWORD,
-//                 },
-//             });
-//             break;
-
-//         // Add more cases for other providers as needed
-
-//         default:
-//             throw new Error('Unsupported email provider');
-//     }
-
-//     return transporter;
-// }
-
-
-
-const NodeMailer = async (data: Email) => {
-    const transporter = nodemailer.createTransport({
-        host: "smtp.gmail.com",
-        port: 587,
-        service: false,
-        auth: {
-            user: process.env.SMPT_MAIL,
-            pass: process.env.SMPT_PASSWORD,
-
-        }
-    } as TransportOptions)
-
-    const mailOptions = {
-        from: process.env.SMPT_MAIL,
-        to: data.to,
-        subject: data.subject,
-        text: data.text,
-        html: data.html
-    };
-    await transporter.sendMail(mailOptions)
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
 }
 
-export default NodeMailer
+let transporterInstance: Transporter | null = null;
+
+const getTransporter = (): Transporter => {
+  if (!transporterInstance) {
+    transporterInstance = nodemailer.createTransport({
+      host: env.smtp.host,
+      port: env.smtp.port,
+      secure: env.smtp.port === 465,
+      auth: {
+        user: env.smtp.user,
+        pass: env.smtp.password,
+      },
+    });
+  }
+  return transporterInstance;
+};
+
+export const sendEmail = async (data: EmailMessage): Promise<void> => {
+  await getTransporter().sendMail({
+    from: env.smtp.user,
+    to: data.to,
+    subject: data.subject,
+    text: data.text,
+    html: data.html,
+  });
+};
+
+export type { EmailMessage as Email };
+export default sendEmail;

@@ -1,19 +1,46 @@
-import asyncHandler from "express-async-handler";
-import mongoose from "mongoose";
+import mongoose, { Types } from "mongoose";
+import { HTTP_STATUS, LIMITS } from "../constants/index.js";
+import type { PaginationQuery } from "../types/index.js";
+import FancyError from "./FancyError.js";
 
-import FancyError from "../utils/FancyError";
-import { IUser } from "../models/UserModel";
+export const isValidObjectId = (id: unknown): id is string =>
+  typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
 
+export const assertValidObjectId = (id: unknown, label = "ID"): string => {
+  if (id instanceof Types.ObjectId) return id.toString();
+  if (!isValidObjectId(id)) {
+    throw new FancyError(`Invalid ${label}`, HTTP_STATUS.BAD_REQUEST, "VALIDATION_ERROR");
+  }
+  return id;
+};
 
-export const validateMogodbId = asyncHandler((req, res) => {
-    const { _id } = req.user as IUser;
-    const id = req.params.id || _id as any
-    const isValid = mongoose.Types.ObjectId.isValid(id)
-    if (!isValid) {
-        throw new FancyError('This id is not valid or not found', 404);
-    }
-})
+export const toObjectId = (id: string | Types.ObjectId): Types.ObjectId => {
+  if (id instanceof Types.ObjectId) return id;
+  return new mongoose.Types.ObjectId(assertValidObjectId(id));
+};
 
-export function convertStringToObjID(string: string) {
-    return new mongoose.Types.ObjectId(string);
-}
+export const tryToObjectId = (id: string | Types.ObjectId): Types.ObjectId | null => {
+  if (id instanceof Types.ObjectId) return id;
+  return isValidObjectId(id) ? new mongoose.Types.ObjectId(id) : null;
+};
+
+export const parsePagination = (
+  rawPage: unknown,
+  rawLimit: unknown,
+  defaultLimit: number = LIMITS.DEFAULT_LIMIT
+): PaginationQuery => {
+  const parsedPage = Number.parseInt(String(rawPage ?? LIMITS.DEFAULT_PAGE), 10);
+  const parsedLimit = Number.parseInt(String(rawLimit ?? defaultLimit), 10);
+
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : LIMITS.DEFAULT_PAGE;
+  const limit =
+    Number.isFinite(parsedLimit) && parsedLimit > 0
+      ? Math.min(parsedLimit, LIMITS.MAX_LIMIT)
+      : defaultLimit;
+
+  return {
+    page,
+    limit,
+    skip: (page - 1) * limit,
+  };
+};

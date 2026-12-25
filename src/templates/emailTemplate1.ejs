@@ -1,149 +1,117 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WhatsApp Clone - OTP Verification</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            text-align: center;
-            margin: 50px;
-            background-color: #f5f5f5;
-            color: #333;
-        }
-
-        #otpContainer {
-            display: flex;
-            align-items: center;
-            margin-bottom: 20px;
-            gap: 5px;
-        }
-
-        #otpDisplay {
-            font-size: 36px;
-            font-weight: bold;
-            color: #34b7f1;
-            margin-bottom: 10px;
-            cursor: pointer;
-            transition: color 0.3s;
-        }
-
-        #otpDisplay:hover {
-            color: #3498db;
-        }
-
-        #copyIcon {
-            font-size: 20px;
-            margin-left: 5px;
-            cursor: pointer;
-            color: #3498db;
-            transition: color 0.3s;
-        }
-
-        #copyIcon:hover {
-            color: #2ecc71;
-        }
-
-        #goToAccount {
-            padding: 15px 30px;
-            font-size: 18px;
-            cursor: pointer;
-            background-color: #4CAF50;
-            color: #fff;
-            border: none;
-            border-radius: 5px;
-        }
-
-        #emailContainer {
-            background-color: #fff;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-            text-align: left;
-        }
-
-        h2 {
-            color: #075e54;
-        }
-
-        p {
-            margin-bottom: 15px;
-        }
-
-        strong {
-            color: #34b7f1;
-        }
-
-        #validity {
-            font-weight: bold;
-            color: #e67e22;
-        }
-
-        #signature {
-            font-weight: bold;
-            color: #075e54;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp — OTP Verification</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0b141a;
+      color: #e9edef;
+      padding: 24px 16px;
+    }
+    .card {
+      max-width: 480px;
+      margin: 0 auto;
+      background-color: #111b21;
+      border: 1px solid #222e35;
+      border-radius: 16px;
+      padding: 32px 28px;
+    }
+    .brand {
+      font-size: 20px;
+      font-weight: 700;
+      color: #00a884;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #f0f4f7;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #aebac1;
+      margin-bottom: 16px;
+    }
+    .otp-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: #202c33;
+      border: 1px solid #2f3e46;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 20px 0;
+    }
+    .otp-code {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 6px;
+      color: #00a884;
+      font-variant-numeric: tabular-nums;
+    }
+    .copy-btn {
+      background-color: #00a884;
+      color: #0b141a;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background-color: #06cf9c; }
+    .validity {
+      font-size: 13px;
+      color: #f59e0b;
+      font-weight: 500;
+    }
+    .footer {
+      border-top: 1px solid #222e35;
+      margin-top: 24px;
+      padding-top: 16px;
+      font-size: 12px;
+      color: #8696a0;
+    }
+  </style>
 </head>
 <body>
+  <div class="card">
+    <div class="brand">WhatsApp</div>
+    <h1>Hi <%= name %>,</h1>
+    <p>Use the one-time verification code below to finish signing in to your account.</p>
 
-    <div id="emailContainer">
-        <h2>Hi <%= name %>,</h2>
-
-        <p>Thank you for registering to our app, WhatsApp Clone!</p>
-        <p>Your OTP for account verification is:</p> 
-        <div id="otpContainer">
-            <strong id="otpDisplay" onclick="copyToClipboard()"><%= otp %></strong>
-            <span id="copyIcon" onclick="copyToClipboard()"><i class="fa fa-copy"></i></span>
-        </div>
-        
-        <p>Please use this OTP to complete your registration process. </p>
-
-        <p id="validity">This OTP is valid for the next 10 minutes.</p>
-
-        <p>If you did not initiate this registration, please ignore this email.</p>
-
-        <p id="signature">Thanks and Regards,<br>The WhatsApp Clone Team</p>
-        
-        <button type="button" id="goToAccount" onclick="verifyOTP()">Go to Account</button>
-
+    <div class="otp-box">
+      <span id="otpCode" class="otp-code"><%= otp %></span>
+      <button type="button" id="copyBtn" class="copy-btn" onclick="copyOtp()">Copy</button>
     </div>
 
+    <p class="validity">This code expires in 10 minutes. Do not share it with anyone.</p>
+    <p>If you did not request this code, you can safely ignore this email.</p>
 
-    <script>
-        function copyToClipboard() {
-            var otpDisplay = document.getElementById("otpDisplay");
-            var textArea = document.createElement("textarea");
-            textArea.value = otpDisplay.innerText;
-            document.body.appendChild(textArea);
-            textArea.select();
-            document.execCommand("copy");
-            document.body.removeChild(textArea);
+    <div class="footer">
+      Thanks,<br />
+      The WhatsApp Team
+    </div>
+  </div>
 
-            var copiedMsg = document.createElement("span");
-            copiedMsg.innerHTML = "Copied..!";
-            copiedMsg.style.color = "#fff";
-            copiedMsg.style.backgroundColor = "#34495e";
-            copiedMsg.style.padding = "5px";
-            copiedMsg.style.borderRadius = "5px";
-            copiedMsg.style.display = "inline-block";
-
-            var parent = otpDisplay.parentNode;
-            parent.replaceChild(copiedMsg, otpDisplay);
-
-            setTimeout(function() {
-                parent.replaceChild(otpDisplay, copiedMsg);
-            }, 3000);
-        }
-
-        function verifyOTP() {
-            // You can add your logic here to verify the OTP and redirect to the user's account page.
-            // For demonstration purposes, it will simply display an alert.
-            alert("OTP verified! Redirecting to your account...");
-        }
-    </script>
-
+  <script>
+    async function copyOtp() {
+      const code = document.getElementById("otpCode").textContent.trim();
+      const btn = document.getElementById("copyBtn");
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 2500);
+      } catch {
+        btn.textContent = "Select code";
+      }
+    }
+  </script>
 </body>
 </html>

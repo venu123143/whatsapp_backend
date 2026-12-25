@@ -1,22 +1,34 @@
 import express from "express";
 import {
-    createGroup, getGroups, getGroupById, updateGroup, deleteGroup, deleteUserFromAdmins,
-    addAdminToGroup, addUserToGroup, leaveUserFromGroup
-} from "../controllers/GroupController";
-import { authMiddleware } from '../middleware/authMiddleware'
-import { uploadPhoto } from "../middleware/uploadImages";
+  addAdminToGroup,
+  addUserToGroup,
+  backupMessages,
+  createGroup,
+  deleteGroup,
+  deleteUserFromAdmins,
+  getGroupById,
+  getGroups,
+  leaveUserFromGroup,
+  updateGroup,
+} from "../controllers/GroupController.js";
+import { authMiddleware } from "../middleware/authMiddleware.js";
+import { groupMemberSchema } from "../middleware/JoiSchemas.js";
+import { uploadPhoto } from "../middleware/uploadMiddleware.js";
+import { validateBody } from "../middleware/validate.js";
 
 const router = express.Router();
-// Group routes
-router.post('/create', authMiddleware, uploadPhoto.array('images', 1), createGroup);
-router.get('/getall', authMiddleware, getGroups);
-router.get('/:groupId', authMiddleware, getGroupById);
-router.put('/:groupId', authMiddleware, uploadPhoto.array('images', 1), updateGroup);
-router.put('/addUserToGroup/:groupId', authMiddleware, addUserToGroup);
-router.put('/addAdminToGroup/:groupId', authMiddleware, addAdminToGroup);
-router.put('/deleteUserFromAdmins/:groupId', authMiddleware, deleteUserFromAdmins);
-router.put('/leaveUserFromGroup/:groupId', authMiddleware, leaveUserFromGroup);
-router.delete('/:groupId', authMiddleware, deleteGroup);
 
+router.use(authMiddleware);
 
-export default router
+router.post("/create", uploadPhoto.array("images", 1), createGroup);
+router.get("/getall", getGroups);
+router.get("/:groupId/backup", backupMessages);
+router.get("/:groupId", getGroupById);
+router.put("/:groupId", uploadPhoto.array("images", 1), updateGroup);
+router.put("/addUserToGroup/:groupId", validateBody(groupMemberSchema), addUserToGroup);
+router.put("/addAdminToGroup/:groupId", validateBody(groupMemberSchema), addAdminToGroup);
+router.put("/deleteUserFromAdmins/:groupId", validateBody(groupMemberSchema), deleteUserFromAdmins);
+router.put("/leaveUserFromGroup/:groupId", leaveUserFromGroup);
+router.delete("/:groupId", deleteGroup);
+
+export default router;

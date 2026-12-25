@@ -1,27 +1,17 @@
-import mongoose, { Schema, Document, Types } from "mongoose";
-export interface IGroup extends Document {
-  name: string;
-  socket_id: string;
-  status: string;
-  description: string;
-  unreadCount: number;
-  users: Types.ObjectId[];
-  admins: Types.ObjectId[];
-  maxUsers: number;
-  profile: string;
-  createdBy: Types.ObjectId;
-  lastMessage?: Types.ObjectId;
-  chat: Types.ObjectId[];
-}
+import mongoose, { Schema } from "mongoose";
+import { LIMITS } from "../constants/index.js";
+import type { IGroupDocument } from "../types/index.js";
 
-const groupSchema: Schema = new mongoose.Schema(
+const groupSchema = new Schema<IGroupDocument>(
   {
     name: {
       type: String,
       required: true,
+      trim: true,
     },
     status: {
       type: String,
+      trim: true,
     },
     socket_id: {
       type: String,
@@ -30,36 +20,46 @@ const groupSchema: Schema = new mongoose.Schema(
     },
     description: {
       type: String,
+      trim: true,
+      default: "",
     },
-    users: [{ type: mongoose.Schema.Types.ObjectId }],
-    admins: [{ type: mongoose.Schema.Types.ObjectId }],
+    users: [{ type: Schema.Types.ObjectId, ref: "User" }],
+    admins: [{ type: Schema.Types.ObjectId, ref: "User" }],
     maxUsers: {
       type: Number,
-      default: 50,
+      default: LIMITS.MAX_GROUP_MEMBERS,
     },
     profile: {
       type: String,
+      default: "",
     },
     createdBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User"
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
     },
     unreadCount: {
       type: Number,
-      default: 0
+      default: 0,
     },
     lastMessage: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Message"
+      type: Schema.Types.ObjectId,
+      ref: "Message",
+      default: null,
     },
     chat: [
       {
-        type: mongoose.Schema.Types.ObjectId,
+        type: Schema.Types.ObjectId,
         ref: "Message",
       },
     ],
   },
-  { collection: "group", timestamps: true, versionKey: false, }
+  { collection: "group", timestamps: true, versionKey: false }
 );
 
-export default mongoose.model<IGroup>("Group", groupSchema);
+groupSchema.index({ users: 1 });
+groupSchema.index({ admins: 1 });
+groupSchema.index({ createdBy: 1 });
+
+export type IGroup = IGroupDocument;
+export default mongoose.model<IGroupDocument>("Group", groupSchema);
