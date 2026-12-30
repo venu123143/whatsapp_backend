@@ -38,6 +38,7 @@ import { authorizeUser, joinUserToOwnRoom, registerChatHandlers } from "./socket
 import { registerCallHandlers } from "./sockets/callsNamespace.js";
 import { safeMiddleware } from "./sockets/socketHandlers.js";
 import type { CallsNamespace, CallsSocket, ChatNamespace, ChatSocket } from "./types/index.js";
+import { createMeetspaceModule, type MeetspaceModule } from "./meetspace/index.js";
 import { logger } from "./utils/logger.js";
 import { registerProcessGuards } from "./utils/processGuards.js";
 import { withTimeout } from "./utils/withTimeout.js";
@@ -48,6 +49,7 @@ class AppServer {
   public readonly io: Server;
   public readonly chatNamespace: ChatNamespace;
   public readonly callsNamespace: CallsNamespace;
+  public readonly meetspace: MeetspaceModule;
   private pubClient?: RedisClient;
   private subClient?: RedisClient;
   private adapterAttached = false;
@@ -76,6 +78,20 @@ class AppServer {
     this.configureMiddlewares();
     this.configureRoutes();
     this.configureSockets();
+    this.meetspace = createMeetspaceModule({
+      io: this.io,
+      auth_middleware: safeMiddleware("meetspaceAuth", socketMiddleware),
+      logger,
+      onCallUpdated: (notification) => {
+        this.chatNamespace.to(notification.room_id).emit("call_log_updated", {
+          roomId: notification.room_id,
+          callId: notification.call_id,
+          status: notification.status,
+          callDuration: notification.duration_seconds,
+          endedAt: notification.ended_at,
+        });
+      },
+    });
     this.app.use(ErrorHandler);
   }
 
@@ -146,6 +162,7 @@ class AppServer {
         mongo: isDatabaseHealthy(),
         sessionRedis: isRedisHealthy(REDIS_NAMES.SESSION),
         adapterRedis: isRedisHealthy(REDIS_NAMES.ADAPTER_PUB),
+        meetspace: this.meetspace.isHealthy(),
       };
       const healthy = Object.values(dependencies).every(Boolean);
       res.status(healthy ? HTTP_STATUS.OK : HTTP_STATUS.SERVICE_UNAVAILABLE).json({
@@ -224,6 +241,7 @@ class AppServer {
       connectDatabase(),
       connectSessionStore(),
       this.connectSocketAdapter(),
+      this.meetspace.initialize(),
     ]);
   }
 
@@ -260,6 +278,7 @@ class AppServer {
     this.server.closeAllConnections?.();
 
     await runStep("http/socket.io", httpClosed);
+    await runStep("meetspace", this.meetspace.shutdown());
     await runStep("redis", closeRedisClients());
     await runStep("mongo", disconnectDatabase());
     logger.info("server", "shutdown complete");
