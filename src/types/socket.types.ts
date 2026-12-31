@@ -87,6 +87,8 @@ export interface ServerToClientChatEvents {
   user_typing: (payload: { room_id: string; userId: string; userName?: string; isTyping: boolean; }) => void;
   user_presence: (payload: { userId: string; online_status: boolean; lastSeen: string | null; }) => void;
   call_log_updated: (payload: { callId: string; roomId: string; status: string; callDuration: number; endedAt: string; }) => void;
+  group_updated: (payload: { room_id: string; connection: AggregatedConnection | null; notification?: SerializedChatMessage }) => void;
+  group_deleted: (payload: { room_id: string }) => void;
 }
 
 export interface ClientToServerCallEvents {

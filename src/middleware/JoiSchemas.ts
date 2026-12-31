@@ -57,6 +57,20 @@ export const groupMemberSchema = Joi.object({
   _id: Joi.string().pattern(objectIdPattern).required(),
 });
 
+export const updateGroupRoomSchema = Joi.object({
+  conn_name: Joi.string().trim().min(1).max(60),
+  about: Joi.string().trim().allow("").max(200),
+  profile: Joi.string().trim().allow("").max(2048),
+}).min(1);
+
+export const addGroupMembersSchema = Joi.object({
+  userIds: Joi.array().items(Joi.string().pattern(objectIdPattern)).min(1).max(50).required(),
+});
+
+export const groupAdminSchema = Joi.object({
+  userId: Joi.string().pattern(objectIdPattern).required(),
+});
+
 export const legacyMessageCreateSchema = Joi.object({
   message: Joi.string().required(),
   msgType: Joi.string().valid("text", "image", "video", "notification"),

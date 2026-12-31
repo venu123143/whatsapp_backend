@@ -33,6 +33,7 @@ import CallsRouter from "./routes/CallsRoute.js";
 import GroupRouter from "./routes/GroupRoute.js";
 import MsgRouter from "./routes/MessageRoute.js";
 import UserRouter from "./routes/UserRoute.js";
+import { setGroupRoomChatNamespace } from "./services/groupRoom.service.js";
 import { connectSessionStore } from "./services/session.service.js";
 import { authorizeUser, joinUserToOwnRoom, registerChatHandlers } from "./sockets/chatNamespace.js";
 import { registerCallHandlers } from "./sockets/callsNamespace.js";
@@ -74,6 +75,7 @@ class AppServer {
 
     this.chatNamespace = this.io.of(SOCKET_NAMESPACES.CHAT) as ChatNamespace;
     this.callsNamespace = this.io.of(SOCKET_NAMESPACES.CALLS) as CallsNamespace;
+    setGroupRoomChatNamespace(this.chatNamespace);
 
     this.configureMiddlewares();
     this.configureRoutes();

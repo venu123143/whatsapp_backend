@@ -70,6 +70,82 @@ export const connectionRepository = {
   updateLastMessage: (roomId: string, messageId: Types.ObjectId): Promise<IConnectionDocument | null> =>
     ConnectionModel.findOneAndUpdate({ room_id: roomId }, { $set: { lastMessage: messageId } }, { returnDocument: "after" }).exec(),
 
+  updateGroupByRoomId: (roomId: string, patch: { conn_name?: string; about?: string; profile?: string }): Promise<IConnectionDocument | null> => {
+    const update: Record<string, string> = {};
+    if (patch.conn_name !== undefined) update.conn_name = patch.conn_name;
+    if (patch.about !== undefined) update.about = patch.about;
+    if (patch.profile !== undefined) update.profile = patch.profile;
+    return ConnectionModel.findOneAndUpdate({ room_id: roomId, conn_type: "group" }, { $set: update }, { returnDocument: "after" }).exec();
+  },
+
+  addMembersToGroup: (roomId: string, userIds: Types.ObjectId[]): Promise<IConnectionDocument | null> =>
+    ConnectionModel.findOneAndUpdate({ room_id: roomId, conn_type: "group" }, { $addToSet: { users: { $each: userIds } } }, { returnDocument: "after" }).exec(),
+
+  removeMemberFromGroup: (roomId: string, userId: Types.ObjectId, promoteAdminId?: Types.ObjectId): Promise<IConnectionDocument | null> => {
+    const update: Record<string, unknown> = { $pull: { users: userId, admins: userId } };
+    if (promoteAdminId) {
+      update.$addToSet = { admins: promoteAdminId };
+    }
+    return ConnectionModel.findOneAndUpdate({ room_id: roomId, conn_type: "group" }, update, { returnDocument: "after" }).exec();
+  },
+
+  addAdminToGroup: (roomId: string, userId: Types.ObjectId): Promise<IConnectionDocument | null> =>
+    ConnectionModel.findOneAndUpdate({ room_id: roomId, conn_type: "group" }, { $addToSet: { admins: userId } }, { returnDocument: "after" }).exec(),
+
+  removeAdminFromGroup: (roomId: string, userId: Types.ObjectId): Promise<IConnectionDocument | null> =>
+    ConnectionModel.findOneAndUpdate({ room_id: roomId, conn_type: "group" }, { $pull: { admins: userId } }, { returnDocument: "after" }).exec(),
+
+  deleteGroupByRoomId: (roomId: string): Promise<IConnectionDocument | null> =>
+    ConnectionModel.findOneAndDelete({ room_id: roomId, conn_type: "group" }).exec(),
+
+  getAggregatedGroupByRoomId: async (roomId: string, currentUserId: Types.ObjectId): Promise<AggregatedConnection | null> => {
+    const [row] = await ConnectionModel.aggregate<AggregatedConnection>([
+      { $match: { room_id: roomId, conn_type: "group" } },
+      {
+        $lookup: {
+          from: "users",
+          localField: "users",
+          foreignField: "_id",
+          pipeline: [{ $project: { _id: 1, name: 1, mobile: 1, profile: 1, about: 1, lastSeen: 1 } }],
+          as: "usersData",
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          room_id: 1,
+          conn_type: 1,
+          createdAt: 1,
+          sortField: "$updatedAt",
+          messages: { $literal: [] },
+          unreadCount: { $literal: 0 },
+          display_name: "$conn_name",
+          profile: 1,
+          about: { $ifNull: ["$about", null] },
+          admins: 1,
+          online_status: { $literal: false },
+          lastSeen: { $literal: null },
+          users: {
+            $map: {
+              input: "$usersData",
+              as: "u",
+              in: {
+                _id: "$$u._id",
+                name: "$$u.name",
+                phoneNumber: "$$u.mobile",
+                profile: "$$u.profile",
+                about: "$$u.about",
+                lastSeen: "$$u.lastSeen",
+                display_name: { $ifNull: ["$$u.name", "$$u.mobile"] },
+              },
+            },
+          },
+        },
+      },
+    ]).exec();
+    return row ?? null;
+  },
+
   /**
    * Single-pipeline summary query for sidebar chat list:
    * 1. Filters by user using `{ users: 1, updatedAt: -1 }` index.
